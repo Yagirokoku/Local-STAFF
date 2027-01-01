@@ -64,4 +64,8 @@ The interface is available in 22 languages. You can keep the menus in one langua
 
 [Inside the speech engine](docs/ENGINE.md) · [Models and licenses](docs/licenses/README.md) · [Build from source](BUILDING.md) · [Security](SECURITY.md)
 
+## Development credits
+
+Yagirokoku developed Local STAFF with help from **Astra 6.3** and **Qwen 3.8 Flash Next**. Neither model is required to run the app. See [the models used for live translation](docs/ENGINE.md#which-models-are-used).
+
 Copyright 2026–2027 Yagirokoku. Original code is licensed under [Apache 2.0](LICENSE). See [NOTICE](NOTICE) and [third-party notices](THIRD_PARTY_NOTICES.md). Model weights are downloaded separately. Follow the rules for processing speech in your workplace.
