@@ -61,6 +61,41 @@ opening a microphone.
 & .\runtime\python\python.exe -B -X utf8 scripts/tests/test_model_download.py
 ```
 
+## Windows build and code signing
+
+The [Windows workflow](.github/workflows/windows.yml) uses GitHub-hosted
+runners. Select **Run workflow** on `main` with signing unchecked for a build
+check. It also runs on changes to the workflow, native build sources, version
+or release checker on `main`. The build tests the installer without speech
+models or microphone input. It checks the three native version resources
+with `-RequireMetadata` and records their SHA-256 digests in the run summary.
+The hash of an unsigned native file will change when it is signed.
+
+The [code signing policy](SIGNING.md) describes the proposed scope. Signing
+must remain disabled until SignPath Foundation accepts the project and
+the maintainer has configured and reviewed the following controls.
+
+1. Link the exact GitHub repository to the GitHub.com trusted build system
+   in SignPath. Restrict signing to this repository and reviewed commits on
+   `main`. Set the [launcher configuration](.github/signpath/launcher.xml),
+   a submitter without approval rights and a separate human approver.
+   Require MFA. Confirm the publisher name with the Foundation.
+2. In GitHub, protect the `signpath` environment for `main` and require
+   approval before job access. Store the submitter token as the environment
+   secret `SIGNPATH_API_TOKEN`. Set the environment variables
+   `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_POLICY_SLUG`
+   and `SIGNPATH_ARTIFACT_SLUG` to the corresponding values. Never paste
+   credentials into source, issue reports or workflow inputs.
+3. Only then set the repository variable `SIGNPATH_ENABLED` to `true`.
+   Request signing explicitly from the workflow on `main`. Inspect the
+   trusted build and approve each request separately in SignPath.
+   The signing job uses a fresh Windows runner with read-only GitHub access.
+   It does not check out or execute project code.
+4. Check the returned launcher and timestamp. No release or tag is created.
+   Signing the launcher alone does not pass the full `-RequireSignature`
+   check for all three native files. Do not label a partial build as fully
+   signed. Leave the other targets out until their scope is approved.
+
 ## Updating dependencies
 
 The application pins source URLs, expected file sizes and hashes. Changes to

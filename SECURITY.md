@@ -23,6 +23,46 @@ Leave out voice samples, conversations, keys, user names and unredacted logs.
   Use a trusted computer. Do not expose local services through a proxy.
   Enable recording and debugging tools only with appropriate permission.
 
+## Privacy policy
+
+Local STAFF runs speech recognition, voice matching and translation on the
+computer. It does not send conversation audio, transcripts, translations or
+voice profiles to a cloud service. In normal use these stay in session memory.
+**Stop** ends the session and clears the conversation and learned voices.
+Settings, dictionary entries, hardware information and downloaded models can
+persist on disk. The operating system can manage memory, caches and crash
+reports separately. Avoid entering personal data in dictionary entries.
+
+No account or analytics service is required. The network requests described
+below are for setup and downloads. The embedded browser and system components
+are subject to their vendors' policies. Operators are responsible for informing
+participants and complying with local rules for microphone use.
+
+### Download providers
+
+Depending on the files requested, the network providers' privacy terms can apply.
+See [Python](https://www.python.org/privacy/), [PyPI](https://policies.python.org/pypi.org/Privacy-Notice/),
+[GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement),
+[Microsoft](https://privacy.microsoft.com/privacystatement),
+[Hugging Face](https://huggingface.co/privacy), [ModelScope](https://modelscope.cn/),
+[Handy](https://handy.computer/privacy), [Huawei Cloud](https://www.huaweicloud.com/intl/en-us/declaration/sa_prp.html)
+and [Alibaba Cloud](https://www.alibabacloud.com/help/en/legal/latest/alibaba-cloud-privacy-policy).
+The application does not need to send recorded speech to any of these sites.
+
+## Uninstall
+
+1. Press **Stop** and quit Local STAFF. If a tray icon remains, choose its exit command.
+2. If you want to keep a custom dictionary, save a copy first. Remove the
+   extracted application folder, including its settings, models, private
+   Python installation and WebView2 profile. Delete the downloaded ZIP and
+   any shortcuts you created if you no longer need them.
+3. After closing all copies, remove the optional hardware cache
+   `%LOCALAPPDATA%\Local STAFF\hw.json` and any leftover application browser
+   profiles under `%LOCALAPPDATA%\localstaff-app` if present. Multiple copies
+   can share these locations. Do not remove your normal browser profile.
+4. Leave shared Windows components, including Microsoft Edge WebView2, Visual
+   C++ runtimes and graphics drivers, in place. Other applications can use them.
+
 ## Network activity
 
 The launcher can download Python before the model selection window appears.

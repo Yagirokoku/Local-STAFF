@@ -3,6 +3,7 @@ name = "staff-audio"
 version = "0.1.0"
 edition = "2021"
 publish = false
+build = "../windows_version.rs"
 
 [lib]
 name = "_staff_audio"

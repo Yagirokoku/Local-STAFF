@@ -1,0 +1,187 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/windows.yml', '.github/signpath/launcher.xml', 'brand/**', 'scripts/check_windows_release.ps1', 'VERSION']
+  workflow_dispatch:
+    inputs:
+      request_signing:
+        description: Submit the launcher to SignPath after Foundation approval
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      artifact: ${{ steps.unsigned.outputs.artifact-id }}
+    steps:
+      - name: Check out the selected commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select build Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+          architecture: x64
+
+      - name: Prepare pinned Windows tools and Prism sources
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          New-Item -ItemType Directory -Path tmp/prbuild, tmp/prism-src | Out-Null
+          $toolchain = '1.100.1-x86_64-pc-windows-gnu'
+          rustup toolchain install $toolchain --profile minimal --no-self-update
+          "RUSTUP_TOOLCHAIN=$toolchain" >> $env:GITHUB_ENV
+          "CARGO_HOME=$PWD\tmp\prbuild\cargo-home" >> $env:GITHUB_ENV
+
+          'ziglang==0.14.1 --hash=sha256:e4f7e089a44d5ce34181853a90cdb8456e63c6640f5d44b844a117055326c375' |
+            Set-Content -Encoding ascii tmp/zig.txt
+          python -m pip --isolated install --disable-pip-version-check --only-binary=:all: --no-deps --require-hashes --target tmp/launcher-tools -r tmp/zig.txt
+          $kit = 'tmp/prbuild/w64devkit.7z.exe'
+          Invoke-WebRequest 'https://github.com/skeeto/w64devkit/releases/download/v2.12.1/w64devkit-x64-2.12.1.7z.exe' -OutFile $kit
+          if ((Get-FileHash $kit -Algorithm SHA256).Hash -ne '4b83a2d99084cd47a63d7845cfcf6cb21423a2b941ef59f7b17d152d82e3333a') {
+            throw 'Unexpected w64devkit digest'
+          }
+          7z x -y -o"tmp/prbuild" $kit | Out-Null
+          if (!(Test-Path tmp/prbuild/w64devkit/bin/windres.exe)) { throw 'Resource compiler missing' }
+
+          $rev = '79916ec5301fed888f890aac2273a8762827da86'
+          git -C tmp/prism-src init -q
+          git -C tmp/prism-src fetch --no-tags --depth=1 https://github.com/FortoGraphy/prism-download-manager.git $rev
+          if ((git -C tmp/prism-src rev-parse FETCH_HEAD) -cne $rev) { throw 'Unexpected Prism revision' }
+
+      - name: Build the launcher and prepare its private Python runtime
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $env:PATH = "$PWD\tmp\launcher-tools\ziglang;$env:PATH"
+          if ((zig version) -ne '0.14.1') { throw 'Unexpected Zig version' }
+          python -B -X utf8 brand/launcher/build.py
+          $proc = Start-Process -WindowStyle Hidden -FilePath "$PWD\Local STAFF.exe" -ArgumentList '--prepare' -PassThru -Wait
+          if ($proc.ExitCode -ne 0) { throw "Setup failed ($($proc.ExitCode))" }
+          & .\runtime\python\python.exe -B -X utf8 scripts/build_numpy.py
+
+      - name: Build the Rust downloader and audio extension from locked dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $env:PATH = "$PWD\tmp\prbuild\w64devkit\bin;$env:PATH"
+          rustc -vV
+          powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File brand/prism-helper/build.ps1
+          powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File brand/audio-core/build.ps1
+
+      - name: Test the pinned installer and model integrity checks without model weights
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $py = '.\runtime\python\python.exe'
+          & $py -B -X utf8 -c "from pathlib import Path; import sys; from app.downloader import pip_install; ok, detail = pip_install(Path(sys.executable),Path('requirements-lock.txt'), []); print(detail); sys.exit(0 if ok else 1)"
+          & $py -B -X utf8 scripts/tests/test_model_trust.py
+          & $py -B -X utf8 scripts/tests/test_model_download.py
+
+      - name: Verify metadata and the Microsoft loader, and record hashes
+        id: check
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/check_windows_release.ps1 -ReleaseDir . -RequireMetadata
+          git diff --exit-code HEAD -- .
+          $version = (Get-Content -Raw VERSION).Trim()
+          if ($version -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Invalid VERSION' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "### Windows x64 $version at $env:GITHUB_SHA" >> $env:GITHUB_STEP_SUMMARY
+          'Build verification only. The three project files below are unsigned.' >> $env:GITHUB_STEP_SUMMARY
+          foreach ($path in 'Local STAFF.exe','app/native/staff-download.exe','app/native/_staff_audio.pyd') {
+            if ((Get-AuthenticodeSignature -LiteralPath $path).Status -ne 'NotSigned') { throw "Unexpected signature on $path" }
+            $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash.ToLowerInvariant()
+            "- $path - SHA-256 $hash" >> $env:GITHUB_STEP_SUMMARY
+          }
+
+      - name: Stage only the launcher for a manual signing request
+        if: github.event_name == 'workflow_dispatch' && inputs.request_signing
+        shell: pwsh
+        env:
+          ENABLED: ${{ vars.SIGNPATH_ENABLED }}
+        run: |
+          if ($env:GITHUB_REPOSITORY -cne 'Yagirokoku/Local-STAFF' -or $env:GITHUB_REF -cne 'refs/heads/main' -or $env:ENABLED -cne 'true') {
+            throw 'Signing is disabled or this is not the approved source'
+          }
+
+      - name: Provide the launcher to the trusted build connector
+        if: github.event_name == 'workflow_dispatch' && inputs.request_signing
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: unsigned
+        with:
+          name: unsigned-launcher-${{ github.run_attempt }}
+          path: Local STAFF.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  sign:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.request_signing && github.repository == 'Yagirokoku/Local-STAFF' && github.ref == 'refs/heads/main' && vars.SIGNPATH_ENABLED == 'true'
+    runs-on: windows-2025
+    environment: signpath
+    permissions:
+      actions: read
+      contents: read
+    timeout-minutes: 65
+    steps:
+      - name: Submit the exact build artifact and wait for human approval
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_SLUG }}
+          github-artifact-id: ${{ needs.build.outputs.artifact }}
+          parameters: |
+            version: ${{ toJSON(needs.build.outputs.version) }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3300
+          output-artifact-directory: signed
+
+      - name: Verify the returned launcher and timestamp
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $file = Get-Item -LiteralPath 'signed/Local STAFF.exe'
+          if (@(Get-ChildItem signed -Force -Recurse).Count -ne 1 -or $file.LinkType) { throw 'Unexpected signed output' }
+          $info = $file.VersionInfo
+          if ($info.ProductName -cne 'Local STAFF' -or $info.ProductVersion -cne $env:VERSION -or
+              $info.OriginalFilename -cne $file.Name -or $info.FileVersion -cne "$env:VERSION.0") { throw 'Mismatched signed file' }
+          $sig = Get-AuthenticodeSignature -LiteralPath $file.FullName
+          if ($sig.Status -ne 'Valid' -or !$sig.TimeStamperCertificate -or
+              $sig.SignerCertificate.GetNameInfo('SimpleName',$false) -cne 'SignPath Foundation') { throw 'Invalid signature, publisher or timestamp' }
+          $sdk = Join-Path (Get-Item 'Env:ProgramFiles(x86)').Value 'Windows Kits\10\bin'
+          $tool = Get-ChildItem "$sdk\*\x64\signtool.exe" -File | Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$tool) { throw 'Microsoft SignTool not found' }
+          & $tool.FullName verify /pa /all /tw /v $file.FullName
+          if ($LASTEXITCODE -ne 0) { throw 'SignTool rejected the returned file' }
+          Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256
+
+      - name: Retain the checked launcher for maintainer review
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verified-launcher-${{ github.run_attempt }}
+          path: signed/Local STAFF.exe
+          if-no-files-found: error
+          retention-days: 5

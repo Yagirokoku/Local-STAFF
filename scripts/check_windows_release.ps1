@@ -3,6 +3,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$ReleaseDir,
     [switch]$RequireSignature,
+    [switch]$RequireMetadata,
     [switch]$Scan
 )
 $ErrorActionPreference = 'Stop'
@@ -31,6 +32,15 @@ $publishers = @()
 foreach ($file in $ours) {
     $sig = Get-AuthenticodeSignature -LiteralPath $file
     $name = [IO.Path]::GetFileName($file)
+    if ($RequireMetadata -or $RequireSignature) {
+        $fields = [Diagnostics.FileVersionInfo]::GetVersionInfo($file)
+        $product = if ($file -eq $main[0].FullName) { $main[0].BaseName } else { 'Local STAFF' }
+        if ($fields.ProductName -cne $product -or $fields.OriginalFilename -cne $name -or
+            $fields.ProductVersion -cne $version -or $fields.FileVersion -cne "$version.0") {
+            throw "Missing or mismatched Windows version information for $name"
+        }
+        Write-Output "$name $product $version"
+    }
     Write-Output "$name $($sig.Status) $($sig.SignerCertificate.Subject)"
     if ($sig.Status -notin @('NotSigned', 'Valid')) { throw "Signature verification failed for $name" }
     if ($sig.Status -ne 'Valid' -or !$sig.TimeStamperCertificate) { $unready += $name }

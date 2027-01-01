@@ -60,6 +60,10 @@ The interface is available in 22 languages. You can keep the menus in one langua
 
 **What if a translation looks wrong?** Ask the speaker to repeat a short phrase. Confirm names, prices, dates and other important details. Noise and overlapping voices can cause errors. Use a qualified interpreter when a mistake could have serious consequences.
 
+## Code signing policy
+
+The first Windows preview (v0.1.0) is unsigned. SignPath Foundation is the proposed signing provider for future builds. See [who reviews builds and what a signature covers](SIGNING.md), the [privacy policy](SECURITY.md#privacy-policy) and [how to uninstall](SECURITY.md#uninstall).
+
 ## For developers
 
 [Inside the speech engine](docs/ENGINE.md) · [Models and licenses](docs/licenses/README.md) · [Build from source](BUILDING.md) · [Security](SECURITY.md)

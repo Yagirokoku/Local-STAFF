@@ -30,8 +30,18 @@ $flags = @("-Lnative=$extra","--remap-path-prefix=$HOME=home","--remap-path-pref
 $env:CARGO_ENCODED_RUSTFLAGS = $flags -join [char]31
 $env:RUSTFLAGS = ''
 # cc-rs uses DOS short paths for C sources in dependencies such as aws-lc.
-$shortRoot = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($root).ShortPath
-$env:CFLAGS = "-ffile-prefix-map=$shortRoot=. -ffile-prefix-map=$($shortRoot.Replace('\','/'))=."
+$fs = New-Object -ComObject Scripting.FileSystemObject
+if (-not (Test-Path -LiteralPath $cargoRoot)) {
+    New-Item -ItemType Directory -Force -Path $cargoRoot | Out-Null
+}
+$maps = foreach ($path in @($root, $cargoRoot)) {
+    $short = $fs.GetFolder($path).ShortPath
+    foreach ($prefix in @($short, $short.Replace('\','/'))) {
+        '"-ffile-prefix-map=' + $prefix.Replace('\','\\') + '=."'
+    }
+}
+$env:CC_SHELL_ESCAPED_FLAGS = '1'
+$env:CFLAGS = $maps -join ' '
 cargo build --release --locked --manifest-path (Join-Path $PSScriptRoot 'Cargo.toml')
 if ($LASTEXITCODE) { throw 'Rust compilation failed' }
 $exe = Join-Path $env:CARGO_TARGET_DIR 'release\staff-download.exe'
