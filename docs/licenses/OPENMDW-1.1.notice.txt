@@ -1,0 +1,10 @@
+Nemotron 3 Diarization
+Original model by NVIDIA Corporation
+https://huggingface.co/nvidia/Nemotron-3-Diarization
+
+ONNX conversion distributed by onnx-community
+https://huggingface.co/onnx-community/Nemotron-3-Diarization-ONNX/tree/353b6f8ad2cac3580e982d7fbdf0a010786b0406
+
+This application retrieves the Q4 model, external weights and configuration
+files from this conversion. Model terms are in LICENSE.OpenMDW-1.1.
+See also https://openmdw.ai/license/1-1/

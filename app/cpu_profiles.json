@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "_comment": "(.216, задача 07 §8) Локальная таблица процессоров для CPU-режима. Три параметра на строку: asr_threads, mt_threads, partial_interval_s. Это начальные инженерные гипотезы для замеров, а не измеренный оптимум и не обещание производительности; живые замеры заменят значения. Таблица — данные, не исполняемые выражения. Неверные записи игнорируются; при отсутствии/битой версии — правило ядер (core_fallback).",
+  "rows": [
+    {"match": ["Intel Core i5-6500", "AMD Ryzen 3 3100"], "asr_threads": 2, "mt_threads": 1, "partial_interval_s": 3.0},
+    {"match": ["Intel Core i5-8500", "AMD Ryzen 5 3600"], "asr_threads": 3, "mt_threads": 2, "partial_interval_s": 2.5},
+    {"match": ["Intel Core i5-12400", "AMD Ryzen 5 5600X"], "asr_threads": 3, "mt_threads": 2, "partial_interval_s": 2.0},
+    {"match": ["Intel Core i7-9700", "AMD Ryzen 7 3700X"], "asr_threads": 4, "mt_threads": 3, "partial_interval_s": 2.0},
+    {"match": ["AMD Ryzen 7 5700X", "AMD Ryzen 7 7700X"], "asr_threads": 4, "mt_threads": 3, "partial_interval_s": 1.6},
+    {"match": ["Intel Core i5-13600K", "AMD Ryzen 9 7900X"], "asr_threads": 5, "mt_threads": 4, "partial_interval_s": 1.4},
+    {"match": ["Intel Core i9-14900K", "AMD Ryzen 9 9950X"], "asr_threads": 7, "mt_threads": 6, "partial_interval_s": 1.2}
+  ],
+  "core_fallback": [
+    {"min_cores": 16, "asr_threads": 7, "mt_threads": 6, "partial_interval_s": 1.2},
+    {"min_cores": 12, "asr_threads": 5, "mt_threads": 4, "partial_interval_s": 1.4},
+    {"min_cores": 8, "asr_threads": 4, "mt_threads": 3, "partial_interval_s": 1.6},
+    {"min_cores": 6, "asr_threads": 3, "mt_threads": 2, "partial_interval_s": 2.0},
+    {"min_cores": 4, "asr_threads": 3, "mt_threads": 2, "partial_interval_s": 2.5},
+    {"min_cores": 2, "asr_threads": 2, "mt_threads": 1, "partial_interval_s": 3.0},
+    {"min_cores": 1, "asr_threads": 1, "mt_threads": 1, "partial_interval_s": 3.0}
+  ]
+}

@@ -1,0 +1,1368 @@
+{
+ "manifest_version": 1,
+ "app_version_hint": "0.1.0",
+ "generated_by": "scripts/make_manifest.py",
+ "boot_port": 8755,
+ "python": {
+  "version": "3.13.5",
+  "dest": "runtime/python"
+ },
+ "llama_tag": "b12413",
+ "license_note": {
+  "ja": "モデルとライブラリにはそれぞれ利用条件があります。ダウンロード前に同梱の THIRD_PARTY_NOTICES.md をご確認ください。",
+  "ru": "У моделей и библиотек свои условия использования. Перед загрузкой ознакомьтесь с файлом THIRD_PARTY_NOTICES.md в папке программы.",
+  "en": "Models and software have individual terms. Review THIRD_PARTY_NOTICES.md in the app folder before downloading."
+ },
+ "artifacts": [
+  {
+   "id": "libs",
+   "profiles": [
+    "standard",
+    "cpu"
+   ],
+   "kind": "pip",
+   "tier": "required",
+   "group": "libs",
+   "name": {
+    "ja": "Pythonライブラリ",
+    "ru": "Библиотеки Python",
+    "en": "Python libraries"
+   },
+   "desc": {
+    "ja": "音声認識・サーバー・音響（numpy, ONNX Runtime, FastAPI…）≈68 MB",
+    "ru": "numpy, ONNX Runtime DirectML, микрофоны, FastAPI и прочее ≈68 MB",
+    "en": "numpy, ONNX Runtime DirectML, microphones, FastAPI ≈68 MB"
+   },
+   "license": {
+    "id": "Multiple",
+    "url": null,
+    "attribution": null,
+    "label": {
+     "ja": "複数のライセンス",
+     "ru": "Несколько лицензий",
+     "en": "Various licenses"
+    }
+   },
+   "source": "PyPI",
+   "requirements": "requirements-lock.txt",
+   "indexes": [
+    "https://pypi.org/simple"
+   ],
+   "imports": [
+    "numpy",
+    "onnxruntime",
+    "sounddevice",
+    "soundfile",
+    "srt",
+    "gguf",
+    "fastapi",
+    "uvicorn",
+    "yaml",
+    "requests",
+    "transcribe_cpp"
+   ],
+   "size": 71607135,
+   "sha256": null,
+   "mirrors": [],
+   "expect": [
+    {
+     "path": "runtime/python/Lib/site-packages/_sounddevice_data/portaudio-binaries/libportaudio64bit.dll",
+     "size": 307712,
+     "sha256": "ec080194f01e4095c7fb43dbd7ed05af922c5b34295056a9ff56782741d65481"
+    },
+    {
+     "path": "runtime/python/Lib/site-packages/_soundfile_data/libsndfile_x64.dll",
+     "size": 2364416,
+     "sha256": "22518c16f9d13eda5ae5adf999c4740d7d16cc2d6b178b36dd4ac2f759a38559"
+    }
+   ],
+   "head": null,
+   "tail": null
+  },
+  {
+   "id": "python",
+   "profiles": [
+    "standard",
+    "cpu"
+   ],
+   "kind": "python",
+   "tier": "required",
+   "group": "runtime",
+   "name": {
+    "ja": "Python 3.13 (組み込み版)",
+    "ru": "Python 3.13.5 (встраиваемый)",
+    "en": "Python 3.13.5 (embedded)"
+   },
+   "desc": {
+    "ja": "インタプリタ: ~11 MB",
+    "ru": "интерпретатор, ~11 МБ",
+    "en": "interpreter, ~11 MB"
+   },
+   "license": {
+    "id": "PSF-2.0",
+    "label": "Python Software Foundation",
+    "url": "https://docs.python.org/3/license.html",
+    "attribution": null
+   },
+   "source": "python.org",
+   "version": "3.13.5",
+   "dest": "runtime/python",
+   "mirrors": [
+    "https://www.python.org/ftp/python/3.13.5/python-3.13.5-embed-amd64.zip",
+    "https://mirrors.huaweicloud.com/python/3.13.5/python-3.13.5-embed-amd64.zip",
+    "https://mirrors.aliyun.com/python-release/windows/python-3.13.5-embed-amd64.zip"
+   ],
+   "info": {
+    "size": 10903542,
+    "sha256": "7d2650fd9d1b9d002d4a315d5f354247fd6a44f30517c7ef577b08f57a0fb6d9",
+    "head": "2d6d86c877df95c93e9de4a57da0ccff27f8cf6984dd830f64c8ff648cc85e7a",
+    "tail": "b234316edef018bc0753222afadcf0dae38c121b33a0e107f781ca38a9f287e3"
+   },
+   "expect": [
+    {
+     "path": "runtime/python/python.exe",
+     "min_size": 4096
+    },
+    {
+     "path": "runtime/python/python313.dll",
+     "min_size": 1048576
+    }
+   ],
+   "size": 10903542,
+   "sha256": "7d2650fd9d1b9d002d4a315d5f354247fd6a44f30517c7ef577b08f57a0fb6d9",
+   "head": "2d6d86c877df95c93e9de4a57da0ccff27f8cf6984dd830f64c8ff648cc85e7a",
+   "tail": "b234316edef018bc0753222afadcf0dae38c121b33a0e107f781ca38a9f287e3"
+  },
+  {
+   "id": "getpip",
+   "profiles": [
+    "standard",
+    "cpu"
+   ],
+   "kind": "pip-boot",
+   "tier": "required",
+   "group": "runtime",
+   "name": {
+    "ja": "pip (package installer)",
+    "ru": "pip (установщик пакетов)",
+    "en": "pip (installer)"
+   },
+   "desc": {
+    "ja": "必要なし: 同梱のpipで足りる場合あり",
+    "ru": "нужен, если pip не собрался",
+    "en": "needed only if pip is missing"
+   },
+   "license": {
+    "id": "Multiple",
+    "url": null,
+    "attribution": null,
+    "label": {
+     "ja": "複数のライセンス",
+     "ru": "Несколько лицензий",
+     "en": "Various licenses"
+    }
+   },
+   "source": "PyPI",
+   "mirrors": [
+    "https://files.pythonhosted.org/packages/81/58/267b69da183283de67d6f1567dca30b7725f556a5a96451a096e426097e4/pip-26.3.1-py3-none-any.whl",
+    "https://repo.huaweicloud.com/repository/pypi/packages/81/58/267b69da183283de67d6f1567dca30b7725f556a5a96451a096e426097e4/pip-26.3.1-py3-none-any.whl",
+    "https://mirrors.aliyun.com/pypi/packages/81/58/267b69da183283de67d6f1567dca30b7725f556a5a96451a096e426097e4/pip-26.3.1-py3-none-any.whl"
+   ],
+   "info": {
+    "size": 1951159,
+    "sha256": "5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb"
+   },
+   "expect": [],
+   "size": 1951159,
+   "sha256": "5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb",
+   "head": null,
+   "tail": null
+  },
+  {
+   "id": "vc_redist",
+   "profiles": [
+    "standard",
+    "cpu"
+   ],
+   "kind": "exe",
+   "tier": "conditional",
+   "group": "runtime",
+   "name": {
+    "ja": "Visual C++ 2015-2022 (x64)",
+    "ru": "Visual C++ 2015-2022 (x64)",
+    "en": "Visual C++ 2015-2022 (x64)"
+   },
+   "desc": {
+    "ja": "DirectMLに必要（msvcp140.dllが無ければ）",
+    "ru": "нужен DirectML, если в системе нет msvcp140.dll",
+    "en": "needed by DirectML if msvcp140.dll is missing"
+   },
+   "license": {
+    "id": "Microsoft redistributable",
+    "label": "Microsoft Visual C++ Runtime",
+    "url": "https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist",
+    "attribution": null
+   },
+   "source": "Microsoft",
+   "mirrors": [
+    "https://download.visualstudio.microsoft.com/download/pr/ced55bd0-7b56-4221-832d-ba87f2f40e8c/CC0FF0EB1DC3F5188AE6300FAEF32BF5BEEBA4BDD6E8E445A9184072096B713B/VC_redist.x64.exe",
+    "https://aka.ms/vs/17/release/vc_redist.x64.exe"
+   ],
+   "info": {
+    "size": 25635768,
+    "sha256": "cc0ff0eb1dc3f5188ae6300faef32bf5beeba4bdd6e8e445a9184072096b713b"
+   },
+   "expect": [],
+   "size": 25635768,
+   "sha256": "cc0ff0eb1dc3f5188ae6300faef32bf5beeba4bdd6e8e445a9184072096b713b",
+   "head": null,
+   "tail": null
+  },
+  {
+   "id": "llama_vulkan",
+   "profiles": [
+    "standard",
+    "cpu"
+   ],
+   "kind": "zip",
+   "tier": "required",
+   "group": "runtime",
+   "name": {
+    "ja": "llama.cpp (Vulkan版) 翻訳サーバー",
+    "ru": "llama.cpp (Vulkan) — сервер перевода",
+    "en": "llama.cpp (Vulkan) — translation server"
+   },
+   "desc": {
+    "ja": "AMD / Intel / NVIDIA すべて動作",
+    "ru": "работает на AMD, Intel и NVIDIA",
+    "en": "works on AMD, Intel and NVIDIA"
+   },
+   "license": {
+    "id": "Multiple",
+    "url": null,
+    "attribution": null,
+    "label": "llama.cpp (MIT), LLVM OpenMP and dependencies"
+   },
+   "source": "github.com/ggml-org/llama.cpp (b12413)",
+   "mirrors": [
+    "https://github.com/ggml-org/llama.cpp/releases/download/b12413/llama-b12413-bin-win-vulkan-x64.zip",
+    "https://api.github.com/repos/ggml-org/llama.cpp/releases/assets/750968126"
+   ],
+   "info": {
+    "size": 38216372,
+    "sha256": "418dc12ea8189332e947ff2363cf8903a29b6ee68bf6d106dc86583f329ccf28"
+   },
+   "targets": [
+    {
+     "dest": "runtime/llama-vulkan",
+     "strip_top": true,
+     "pick": [
+      "*"
+     ]
+    }
+   ],
+   "post": [
+    "llama_version:b12413"
+   ],
+   "expect": [
+    {
+     "path": "runtime/llama-vulkan/llama-server.exe",
+     "min_size": 4096
+    },
+    {
+     "path": "runtime/llama-vulkan/ggml-vulkan.dll",
+     "min_size": 20971520
+    },
+    {
+     "path": "runtime/llama-vulkan/llama.dll",
+     "min_size": 1048576
+    }
+   ],
+   "size": 38216372,
+   "sha256": "418dc12ea8189332e947ff2363cf8903a29b6ee68bf6d106dc86583f329ccf28",
+   "head": null,
+   "tail": null
+  },
+  {
+   "id": "llama_cuda",
+   "kind": "zip",
+   "tier": "nvidia",
+   "group": "runtime",
+   "name": {
+    "ja": "llama.cpp (CUDA版) — NVIDIA専用",
+    "ru": "llama.cpp (CUDA) — только NVIDIA",
+    "en": "llama.cpp (CUDA) — NVIDIA only"
+   },
+   "desc": {
+    "ja": "速い翻訳（NVIDIA GPU + 約730 MB）",
+    "ru": "быстрее перевод, но ~730 МБ; нужен NVIDIA",
+    "en": "faster translation, ~730 MB; needs NVIDIA"
+   },
+   "license": {
+    "id": "Multiple",
+    "url": null,
+    "attribution": null,
+    "label": "llama.cpp (MIT), LLVM OpenMP, NVIDIA CUDA and dependencies"
+   },
+   "source": "github.com/ggml-org/llama.cpp (b12413)",
+   "mirrors": [],
+   "files": [
+    {
+     "path": "runtime/llama/llama-server.exe",
+     "mirrors": [
+      "https://github.com/ggml-org/llama.cpp/releases/download/b12413/llama-b12413-bin-win-cuda-12.4-x64.zip",
+      "https://api.github.com/repos/ggml-org/llama.cpp/releases/assets/750965971"
+     ],
+     "zip": true,
+     "strip_top": true,
+     "pick": [
+      "*"
+     ],
+     "size": 320044481,
+     "sha256": "1c084fa0da072128d86862c40afbedc7494f482fc32bf2a16b227acbf8cc3407"
+    },
+    {
+     "path": "runtime/llama/cudart64_12.dll",
+     "mirrors": [
+      "https://github.com/ggml-org/llama.cpp/releases/download/b12413/cudart-llama-bin-win-cuda-12.4-x64.zip",
+      "https://api.github.com/repos/ggml-org/llama.cpp/releases/assets/750962484"
+     ],
+     "zip": true,
+     "strip_top": true,
+     "pick": [
+      "*"
+     ],
+     "size": 391443627,
+     "sha256": "8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6"
+    }
+   ],
+   "post": [
+    "llama_version:b12413"
+   ],
+   "expect": [
+    {
+     "path": "runtime/llama/llama-server.exe",
+     "min_size": 4096
+    },
+    {
+     "path": "runtime/llama/ggml-cuda.dll",
+     "min_size": 104857600
+    },
+    {
+     "path": "runtime/llama/cublas64_12.dll",
+     "min_size": 10485760
+    },
+    {
+     "path": "runtime/llama/cublasLt64_12.dll",
+     "min_size": 10485760
+    },
+    {
+     "path": "runtime/llama/cudart64_12.dll",
+     "min_size": 262144
+    },
+    {
+     "path": "runtime/llama/llama.dll",
+     "min_size": 1048576
+    }
+   ],
+   "profiles": [
+    "standard"
+   ],
+   "size": 711488108,
+   "sha256": null,
+   "head": null,
+   "tail": null
+  },
+  {
+   "id": "ort_cuda",
+   "kind": "pip-target",
+   "tier": "nvidia",
+   "group": "runtime",
+   "name": {
+    "ja": "ONNX Runtime (CUDA版) — NVIDIA専用",
+    "ru": "ONNX Runtime (CUDA) — только NVIDIA",
+    "en": "ONNX Runtime (CUDA) — NVIDIA only"
+   },
+   "desc": {
+    "ja": "話者分離をGPUで（約1.4 GB、CPUより約10倍速）",
+    "ru": "диаризация на видеокарте: ~1,4 ГБ, примерно в 10 раз быстрее ядер",
+    "en": "diarization on the GPU: ~1.4 GB, about 10x faster than the cores"
+   },
+   "license": {
+    "id": "Multiple",
+    "url": null,
+    "attribution": null,
+    "label": "MIT (ONNX Runtime) + cuDNN/cuFFT (NVIDIA)"
+   },
+   "source": "PyPI: onnxruntime-gpu, nvidia-cufft-cu12, nvidia-cudnn-cu12",
+   "requirements": "requirements-cuda.txt",
+   "target": "runtime/ortgpu",
+   "no_deps": true,
+   "indexes": [
+    "https://pypi.org/simple"
+   ],
+   "size": 1105585138,
+   "sha256": null,
+   "mirrors": [],
+   "post": [
+    "drop:runtime/ortgpu/nvidia/cudnn/bin/cudnn_adv64_9.dll"
+   ],
+   "expect": [
+    {
+     "path": "runtime/ortgpu/onnxruntime/capi/onnxruntime_providers_cuda.dll",
+     "min_size": 104857600
+    },
+    {
+     "path": "runtime/ortgpu/nvidia/cufft/bin/cufft64_11.dll",
+     "min_size": 10485760
+    },
+    {
+     "path": "runtime/ortgpu/nvidia/cudnn/bin/cudnn64_9.dll",
+     "min_size": 262144
+    },
+    {
+     "path": "runtime/ortgpu/nvidia/cudnn/bin/cudnn_engines_precompiled64_9.dll",
+     "min_size": 104857600
+    },
+    {
+     "path": "runtime/ortgpu/nvidia/cudnn/bin/cudnn_cnn64_9.dll",
+     "min_size": 1048576
+    }
+   ],
+   "profiles": [
+    "standard"
+   ],
+   "head": null,
+   "tail": null
+  },
+  {
+   "id": "asr_nemotron",
+   "profiles": [
+    "standard",
+    "cpu"
+   ],
+   "kind": "files",
+   "tier": "required",
+   "group": "asr",
+   "name": {
+    "ja": "Nemotron 3.5 ASR 0.6B（音声認識・ストリーム）",
+    "ru": "Nemotron 3.5 ASR 0.6B (распознавание, потоковое)",
+    "en": "Nemotron 3.5 ASR 0.6B (streaming recognition)"
+   },
+   "desc": {
+    "ja": "約0.7 GB。話者の言語をアプリが確定するので、他言語の文字は混ざらない",
+    "ru": "~0,7 ГБ; язык речи закрепляет программа — чужих языков в тексте нет",
+    "en": "~0.7 GB; the app pins the spoken language, so no foreign letters"
+   },
+   "license": {
+    "id": "OpenMDW-1.1",
+    "label": "OpenMDW-1.1",
+    "url": "https://openmdw.ai/license/1-1/",
+    "attribution": "NVIDIA, GGUF conversion by handy-computer"
+   },
+   "source": "huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf",
+   "files": [
+    {
+     "path": "models/asr-nemotron/nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf",
+     "url": [
+      "https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf/resolve/53ce288f69326b415aeef030cfcb02a08a8096dd/nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf",
+      "https://blob.handy.computer/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf/6d44e540bc31b0de1dbe174a3cea87f53a7f22fb/nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf"
+     ],
+     "size": 751094240,
+     "sha256": "b94545b313b3223fda7b2857a52681da813935c2127643d1e9ff0c23d988089c",
+     "head": "94e6f3b8b6bf15b4a890af26e34488495cf3919af60eb6191ea72e9820200b7b",
+     "tail": "c4988c5c7e986737e0ead03ad22a8d515ceaeb4360db071bcf6717b1138b2038"
+    },
+    {
+     "path": "models/asr-nemotron/LICENSE.OpenMDW-1.1",
+     "copy": "docs/licenses/OpenMDW-1.1.txt",
+     "size": 2619,
+     "sha256": "2ab44b68365473c112f5092211a38f231cb23e50de68b75a13369adbd76a74df",
+     "head": "2ab44b68365473c112f5092211a38f231cb23e50de68b75a13369adbd76a74df",
+     "tail": "2ab44b68365473c112f5092211a38f231cb23e50de68b75a13369adbd76a74df"
+    },
+    {
+     "path": "models/asr-nemotron/NOTICE.txt",
+     "copy": "docs/licenses/nemotron-asr_NOTICE.txt",
+     "size": 411,
+     "sha256": "e6ffd58bf2373a13db1f59ed9d96399e49b6c97a3e88aca340c054ed55fa4bac",
+     "head": "e6ffd58bf2373a13db1f59ed9d96399e49b6c97a3e88aca340c054ed55fa4bac",
+     "tail": "e6ffd58bf2373a13db1f59ed9d96399e49b6c97a3e88aca340c054ed55fa4bac"
+    }
+   ],
+   "expect": [
+    {
+     "path": "models/asr-nemotron/nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf",
+     "size": 751094240,
+     "sha256": "b94545b313b3223fda7b2857a52681da813935c2127643d1e9ff0c23d988089c",
+     "head": "94e6f3b8b6bf15b4a890af26e34488495cf3919af60eb6191ea72e9820200b7b",
+     "tail": "c4988c5c7e986737e0ead03ad22a8d515ceaeb4360db071bcf6717b1138b2038"
+    },
+    {
+     "path": "models/asr-nemotron/LICENSE.OpenMDW-1.1",
+     "size": 2619,
+     "sha256": "2ab44b68365473c112f5092211a38f231cb23e50de68b75a13369adbd76a74df",
+     "head": "2ab44b68365473c112f5092211a38f231cb23e50de68b75a13369adbd76a74df",
+     "tail": "2ab44b68365473c112f5092211a38f231cb23e50de68b75a13369adbd76a74df"
+    },
+    {
+     "path": "models/asr-nemotron/NOTICE.txt",
+     "size": 411,
+     "sha256": "e6ffd58bf2373a13db1f59ed9d96399e49b6c97a3e88aca340c054ed55fa4bac",
+     "head": "e6ffd58bf2373a13db1f59ed9d96399e49b6c97a3e88aca340c054ed55fa4bac",
+     "tail": "e6ffd58bf2373a13db1f59ed9d96399e49b6c97a3e88aca340c054ed55fa4bac"
+    }
+   ],
+   "size": 751097270,
+   "mirrors": [
+    "https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf/resolve/53ce288f69326b415aeef030cfcb02a08a8096dd/nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf",
+    "https://blob.handy.computer/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf/6d44e540bc31b0de1dbe174a3cea87f53a7f22fb/nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf"
+   ],
+   "sha256": null,
+   "head": null,
+   "tail": null
+  },
+  {
+   "id": "langid",
+   "kind": "files",
+   "tier": "required",
+   "group": "asr",
+   "name": {
+    "ja": "VoxLingua107（言語判定）",
+    "ru": "VoxLingua107 (определение языка)",
+    "en": "VoxLingua107 (language identification)"
+   },
+   "desc": {
+    "ja": "約85 MB。107言語、Nemotronの自動判定に必要",
+    "ru": "~85 МБ; 107 языков, нужен для авто-определения языка Nemotron",
+    "en": "~85 MB; 107 languages, needed by Nemotron auto-detect"
+   },
+   "license": {
+    "id": "apache-2.0",
+    "label": "Apache-2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "attribution": "SpeechBrain (VoxLingua107), handy-computer (GGUF)"
+   },
+   "source": "huggingface.co/handy-computer/lang-id-voxlingua107-ecapa-gguf",
+   "files": [
+    {
+     "path": "models/langid/lang-id-voxlingua107-ecapa-F32.gguf",
+     "url": [
+      "https://huggingface.co/handy-computer/lang-id-voxlingua107-ecapa-gguf/resolve/e59f0f3847e77723b7d58447ef9456fa0c7e9436/lang-id-voxlingua107-ecapa-F32.gguf"
+     ],
+     "size": 84993184,
+     "sha256": "d0420e485112ca05e31aa06e1615556102083a9725e89b55a1f0963c0c0ead66",
+     "head": "c09be0cb94210aeda8020b4a894c9a03b9bb2b9827d4873714cf5e79d756e30f",
+     "tail": "88c93ebc031f48a6f9d9b58ce8ddde3db713ae6553a44e5eefde0d753c090f4b"
+    },
+    {
+     "path": "models/langid/LICENSE.Apache-2.0",
+     "copy": "docs/licenses/APACHE-2.0.txt",
+     "size": 11358,
+     "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+     "head": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+     "tail": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+     "path": "models/langid/NOTICE.txt",
+     "copy": "docs/licenses/langid_NOTICE.txt",
+     "size": 389,
+     "sha256": "1a7a8193737690a896a21f8e2972b01e0d79af5fd8bf9cda74cb58e5449bb42c",
+     "head": "1a7a8193737690a896a21f8e2972b01e0d79af5fd8bf9cda74cb58e5449bb42c",
+     "tail": "1a7a8193737690a896a21f8e2972b01e0d79af5fd8bf9cda74cb58e5449bb42c"
+    }
+   ],
+   "expect": [
+    {
+     "path": "models/langid/lang-id-voxlingua107-ecapa-F32.gguf",
+     "size": 84993184,
+     "sha256": "d0420e485112ca05e31aa06e1615556102083a9725e89b55a1f0963c0c0ead66",
+     "head": "c09be0cb94210aeda8020b4a894c9a03b9bb2b9827d4873714cf5e79d756e30f",
+     "tail": "88c93ebc031f48a6f9d9b58ce8ddde3db713ae6553a44e5eefde0d753c090f4b"
+    },
+    {
+     "path": "models/langid/LICENSE.Apache-2.0",
+     "size": 11358,
+     "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+     "head": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+     "tail": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+     "path": "models/langid/NOTICE.txt",
+     "size": 389,
+     "sha256": "1a7a8193737690a896a21f8e2972b01e0d79af5fd8bf9cda74cb58e5449bb42c",
+     "head": "1a7a8193737690a896a21f8e2972b01e0d79af5fd8bf9cda74cb58e5449bb42c",
+     "tail": "1a7a8193737690a896a21f8e2972b01e0d79af5fd8bf9cda74cb58e5449bb42c"
+    }
+   ],
+   "profiles": [
+    "standard"
+   ],
+   "size": 85004931,
+   "mirrors": [
+    "https://huggingface.co/handy-computer/lang-id-voxlingua107-ecapa-gguf/resolve/e59f0f3847e77723b7d58447ef9456fa0c7e9436/lang-id-voxlingua107-ecapa-F32.gguf"
+   ],
+   "sha256": null,
+   "head": null,
+   "tail": null
+  },
+  {
+   "id": "asr_cu12",
+   "kind": "pip",
+   "tier": "nvidia",
+   "group": "asr",
+   "name": {
+    "ja": "CUDA音声認識（transcribe-cpp cu12）— NVIDIA専用",
+    "ru": "CUDA-распознавание речи (transcribe-cpp cu12) — только NVIDIA",
+    "en": "CUDA speech recognition (transcribe-cpp cu12) — NVIDIA only"
+   },
+   "desc": {
+    "ja": "ASRをGPUで（ggml-cuda ≈261 MB）",
+    "ru": "распознавание на видеокарте (ggml-cuda ≈261 МБ)",
+    "en": "recognition on the GPU (ggml-cuda ~261 MB)"
+   },
+   "license": {
+    "id": "MIT",
+    "label": "MIT (transcribe-cpp, ggml, miniz, Silero VAD)",
+    "url": "https://opensource.org/licenses/MIT",
+    "attribution": null
+   },
+   "source": "GitHub release handy-computer/transcribe.cpp v0.6.0 (cu12 wheel, sha256 verified) + PyPI (base/native 0.6.0)",
+   "requirements": "requirements-cuda-asr.txt",
+   "no_deps": true,
+   "indexes": [
+    "https://pypi.org/simple"
+   ],
+   "size": 279273505,
+   "sha256": null,
+   "mirrors": [],
+   "expect": [
+    {
+     "path": "runtime/python/Lib/site-packages/transcribe_cpp-0.6.0.dist-info/METADATA",
+     "min_size": 1
+    },
+    {
+     "path": "runtime/python/Lib/site-packages/transcribe_cpp_native-0.6.0.dist-info/METADATA",
+     "min_size": 1
+    },
+    {
+     "path": "runtime/python/Lib/site-packages/transcribe_cpp_native_cu12-0.6.0.dist-info/METADATA",
+     "min_size": 1
+    },
+    {
+     "path": "runtime/python/Lib/site-packages/transcribe_cpp_native_cu12/_native/ggml-cuda.dll",
+     "min_size": 261259264
+    }
+   ],
+   "profiles": [
+    "standard"
+   ],
+   "head": null,
+   "tail": null
+  },
+  {
+   "id": "silero",
+   "profiles": [
+    "standard",
+    "cpu"
+   ],
+   "kind": "files",
+   "tier": "required",
+   "group": "service",
+   "name": {
+    "ja": "Silero VAD（音声区間検出）",
+    "ru": "Silero VAD (детектор речи)",
+    "en": "Silero VAD (speech detector)"
+   },
+   "desc": {
+    "ja": "約2 MB",
+    "ru": "~2 МБ",
+    "en": "~2 MB"
+   },
+   "license": {
+    "id": "MIT",
+    "label": "MIT",
+    "url": "https://opensource.org/licenses/MIT",
+    "attribution": null
+   },
+   "source": "huggingface.co/onnx-community/silero-vad",
+   "files": [
+    {
+     "path": "models/silero-vad/onnx/model.onnx",
+     "url": [
+      "https://huggingface.co/onnx-community/silero-vad/resolve/e71cae966052b992a7eca6b17738916ce0eca4ec/onnx/model.onnx",
+      "https://modelscope.cn/models/onnx-community/silero-vad/resolve/master/onnx/model.onnx"
+     ],
+     "size": 2243022,
+     "sha256": "a4a068cd6cf1ea8355b84327595838ca748ec29a25bc91fc82e6c299ccdc5808",
+     "head": "14ab5e8f61587f50be44183d6f0ce30294a4aca88ddaad96a9a4cda5a4e1f914",
+     "tail": "f9bdf7b7c0f7a3a084804fbdf803128948f4fb2741f08347c3104f7e5bce99d8"
+    },
+    {
+     "path": "models/silero-vad/LICENSE.MIT",
+     "copy": "docs/licenses/MIT.txt",
+     "size": 1075,
+     "sha256": "2e63e9a38b6e8fc0c7bc37ce174caca1862870856c6daf5697cfb785e925520b",
+     "head": "2e63e9a38b6e8fc0c7bc37ce174caca1862870856c6daf5697cfb785e925520b",
+     "tail": "2e63e9a38b6e8fc0c7bc37ce174caca1862870856c6daf5697cfb785e925520b"
+    }
+   ],
+   "expect": [
+    {
+     "path": "models/silero-vad/onnx/model.onnx",
+     "size": 2243022,
+     "sha256": "a4a068cd6cf1ea8355b84327595838ca748ec29a25bc91fc82e6c299ccdc5808",
+     "head": "14ab5e8f61587f50be44183d6f0ce30294a4aca88ddaad96a9a4cda5a4e1f914",
+     "tail": "f9bdf7b7c0f7a3a084804fbdf803128948f4fb2741f08347c3104f7e5bce99d8"
+    },
+    {
+     "path": "models/silero-vad/LICENSE.MIT",
+     "size": 1075,
+     "sha256": "2e63e9a38b6e8fc0c7bc37ce174caca1862870856c6daf5697cfb785e925520b",
+     "head": "2e63e9a38b6e8fc0c7bc37ce174caca1862870856c6daf5697cfb785e925520b",
+     "tail": "2e63e9a38b6e8fc0c7bc37ce174caca1862870856c6daf5697cfb785e925520b"
+    }
+   ],
+   "size": 2244097,
+   "mirrors": [
+    "https://huggingface.co/onnx-community/silero-vad/resolve/e71cae966052b992a7eca6b17738916ce0eca4ec/onnx/model.onnx",
+    "https://modelscope.cn/models/onnx-community/silero-vad/resolve/master/onnx/model.onnx"
+   ],
+   "sha256": null,
+   "head": null,
+   "tail": null
+  },
+  {
+   "id": "diar",
+   "kind": "files",
+   "tier": "required",
+   "group": "service",
+   "name": {
+    "ja": "Nemotron-3 Diarization（話者分離）",
+    "ru": "Nemotron-3 Diarization (кто говорит)",
+    "en": "Nemotron-3 Diarization (who speaks)"
+   },
+   "desc": {
+    "ja": "モデル1つ（小さい方）+設定、約83 MB",
+    "ru": "одна версия модели (меньшая) + настройки, ~83 МБ",
+    "en": "one model size (smaller) + configs, ~83 MB"
+   },
+   "license": {
+    "id": "OpenMDW-1.1",
+    "label": "OpenMDW-1.1",
+    "url": "https://openmdw.ai/license/1-1/",
+    "attribution": "NVIDIA Nemotron, conversion by onnx-community"
+   },
+   "source": "huggingface.co/onnx-community/Nemotron-3-Diarization-ONNX",
+   "files": [
+    {
+     "path": "models/diar/model_q4.onnx",
+     "url": [
+      "https://huggingface.co/onnx-community/Nemotron-3-Diarization-ONNX/resolve/353b6f8ad2cac3580e982d7fbdf0a010786b0406/onnx/model_q4.onnx",
+      "https://modelscope.cn/models/onnx-community/Nemotron-3-Diarization-ONNX/resolve/master/onnx/model_q4.onnx"
+     ],
+     "size": 359731,
+     "sha256": "3e5e93dfd8289770343c402079d36034faa4a2eac260f66115f85ba9a2de41b2",
+     "head": "3e5e93dfd8289770343c402079d36034faa4a2eac260f66115f85ba9a2de41b2",
+     "tail": "3e5e93dfd8289770343c402079d36034faa4a2eac260f66115f85ba9a2de41b2"
+    },
+    {
+     "path": "models/diar/model_q4.onnx_data",
+     "url": [
+      "https://huggingface.co/onnx-community/Nemotron-3-Diarization-ONNX/resolve/353b6f8ad2cac3580e982d7fbdf0a010786b0406/onnx/model_q4.onnx_data",
+      "https://modelscope.cn/models/onnx-community/Nemotron-3-Diarization-ONNX/resolve/master/onnx/model_q4.onnx_data"
+     ],
+     "size": 82768000,
+     "sha256": "4513ed877d7cb83944bcb27c747221a7180e03f790d1c703e50af01792b7b8f4",
+     "head": "3f41c0c460136002f3581b26fffa08d67c1642037387ae22941b764597ef082f",
+     "tail": "85e3c5c40db3d3e544bca28ea9b400f79cfadc7ab4e01f26f35e60e0b48d9dc3"
+    },
+    {
+     "path": "models/diar/config.json",
+     "url": [
+      "https://huggingface.co/onnx-community/Nemotron-3-Diarization-ONNX/resolve/353b6f8ad2cac3580e982d7fbdf0a010786b0406/config.json",
+      "https://modelscope.cn/models/onnx-community/Nemotron-3-Diarization-ONNX/resolve/master/config.json"
+     ],
+     "size": 1623,
+     "sha256": "a758bf59867e27a7d92cf7a9149cae6dfc212b408b2ba74bfb87994708a803c5",
+     "head": "a758bf59867e27a7d92cf7a9149cae6dfc212b408b2ba74bfb87994708a803c5",
+     "tail": "a758bf59867e27a7d92cf7a9149cae6dfc212b408b2ba74bfb87994708a803c5"
+    },
+    {
+     "path": "models/diar/preprocessor_config.json",
+     "url": [
+      "https://huggingface.co/onnx-community/Nemotron-3-Diarization-ONNX/resolve/353b6f8ad2cac3580e982d7fbdf0a010786b0406/preprocessor_config.json",
+      "https://modelscope.cn/models/onnx-community/Nemotron-3-Diarization-ONNX/resolve/master/preprocessor_config.json"
+     ],
+     "size": 339,
+     "sha256": "71889e72aa30d334b83a05ba342c326a5ac6300920ca68eef6cabd01d4cc2292",
+     "head": "71889e72aa30d334b83a05ba342c326a5ac6300920ca68eef6cabd01d4cc2292",
+     "tail": "71889e72aa30d334b83a05ba342c326a5ac6300920ca68eef6cabd01d4cc2292"
+    },
+    {
+     "path": "models/diar/processor_config.json",
+     "url": [
+      "https://huggingface.co/onnx-community/Nemotron-3-Diarization-ONNX/resolve/353b6f8ad2cac3580e982d7fbdf0a010786b0406/processor_config.json",
+      "https://modelscope.cn/models/onnx-community/Nemotron-3-Diarization-ONNX/resolve/master/processor_config.json"
+     ],
+     "size": 623,
+     "sha256": "91726746788a024a2f0f2f699a6c3667f0d74e6a0e9288fc44fe3018e23af68e",
+     "head": "91726746788a024a2f0f2f699a6c3667f0d74e6a0e9288fc44fe3018e23af68e",
+     "tail": "91726746788a024a2f0f2f699a6c3667f0d74e6a0e9288fc44fe3018e23af68e"
+    },
+    {
+     "path": "models/diar/LICENSE.OpenMDW-1.1",
+     "copy": "docs/licenses/OpenMDW-1.1.txt",
+     "size": 2619,
+     "sha256": "2ab44b68365473c112f5092211a38f231cb23e50de68b75a13369adbd76a74df",
+     "head": "2ab44b68365473c112f5092211a38f231cb23e50de68b75a13369adbd76a74df",
+     "tail": "2ab44b68365473c112f5092211a38f231cb23e50de68b75a13369adbd76a74df"
+    },
+    {
+     "path": "models/diar/NOTICE.txt",
+     "copy": "docs/licenses/OPENMDW-1.1.notice.txt",
+     "size": 458,
+     "sha256": "b8862f3b782621fcbaaac94ae7e81ae79200c9acaf676dce6f66f75ece0ea4b2",
+     "head": "b8862f3b782621fcbaaac94ae7e81ae79200c9acaf676dce6f66f75ece0ea4b2",
+     "tail": "b8862f3b782621fcbaaac94ae7e81ae79200c9acaf676dce6f66f75ece0ea4b2"
+    }
+   ],
+   "expect": [
+    {
+     "path": "models/diar/model_q4.onnx",
+     "size": 359731,
+     "sha256": "3e5e93dfd8289770343c402079d36034faa4a2eac260f66115f85ba9a2de41b2",
+     "head": "3e5e93dfd8289770343c402079d36034faa4a2eac260f66115f85ba9a2de41b2",
+     "tail": "3e5e93dfd8289770343c402079d36034faa4a2eac260f66115f85ba9a2de41b2"
+    },
+    {
+     "path": "models/diar/model_q4.onnx_data",
+     "size": 82768000,
+     "sha256": "4513ed877d7cb83944bcb27c747221a7180e03f790d1c703e50af01792b7b8f4",
+     "head": "3f41c0c460136002f3581b26fffa08d67c1642037387ae22941b764597ef082f",
+     "tail": "85e3c5c40db3d3e544bca28ea9b400f79cfadc7ab4e01f26f35e60e0b48d9dc3"
+    },
+    {
+     "path": "models/diar/config.json",
+     "size": 1623,
+     "sha256": "a758bf59867e27a7d92cf7a9149cae6dfc212b408b2ba74bfb87994708a803c5",
+     "head": "a758bf59867e27a7d92cf7a9149cae6dfc212b408b2ba74bfb87994708a803c5",
+     "tail": "a758bf59867e27a7d92cf7a9149cae6dfc212b408b2ba74bfb87994708a803c5"
+    },
+    {
+     "path": "models/diar/preprocessor_config.json",
+     "size": 339,
+     "sha256": "71889e72aa30d334b83a05ba342c326a5ac6300920ca68eef6cabd01d4cc2292",
+     "head": "71889e72aa30d334b83a05ba342c326a5ac6300920ca68eef6cabd01d4cc2292",
+     "tail": "71889e72aa30d334b83a05ba342c326a5ac6300920ca68eef6cabd01d4cc2292"
+    },
+    {
+     "path": "models/diar/processor_config.json",
+     "size": 623,
+     "sha256": "91726746788a024a2f0f2f699a6c3667f0d74e6a0e9288fc44fe3018e23af68e",
+     "head": "91726746788a024a2f0f2f699a6c3667f0d74e6a0e9288fc44fe3018e23af68e",
+     "tail": "91726746788a024a2f0f2f699a6c3667f0d74e6a0e9288fc44fe3018e23af68e"
+    },
+    {
+     "path": "models/diar/LICENSE.OpenMDW-1.1",
+     "size": 2619,
+     "sha256": "2ab44b68365473c112f5092211a38f231cb23e50de68b75a13369adbd76a74df",
+     "head": "2ab44b68365473c112f5092211a38f231cb23e50de68b75a13369adbd76a74df",
+     "tail": "2ab44b68365473c112f5092211a38f231cb23e50de68b75a13369adbd76a74df"
+    },
+    {
+     "path": "models/diar/NOTICE.txt",
+     "size": 458,
+     "sha256": "b8862f3b782621fcbaaac94ae7e81ae79200c9acaf676dce6f66f75ece0ea4b2",
+     "head": "b8862f3b782621fcbaaac94ae7e81ae79200c9acaf676dce6f66f75ece0ea4b2",
+     "tail": "b8862f3b782621fcbaaac94ae7e81ae79200c9acaf676dce6f66f75ece0ea4b2"
+    }
+   ],
+   "profiles": [
+    "standard"
+   ],
+   "size": 83133393,
+   "mirrors": [
+    "https://huggingface.co/onnx-community/Nemotron-3-Diarization-ONNX/resolve/353b6f8ad2cac3580e982d7fbdf0a010786b0406/onnx/model_q4.onnx",
+    "https://modelscope.cn/models/onnx-community/Nemotron-3-Diarization-ONNX/resolve/master/onnx/model_q4.onnx"
+   ],
+   "sha256": null,
+   "head": null,
+   "tail": null
+  },
+  {
+   "id": "titanet",
+   "kind": "files",
+   "tier": "required",
+   "group": "service",
+   "name": {
+    "ja": "TitaNet-L（声の記憶・話者識別）",
+    "ru": "TitaNet-L (память о голосах)",
+    "en": "TitaNet-L (voice memory)"
+   },
+   "desc": {
+    "ja": "NVIDIAモデル, 約88 MB（CC BY 4.0: NVIDIAのクレジット必須）",
+    "ru": "модель NVIDIA, ~88 МБ (CC BY 4.0: указывать NVIDIA обязательно)",
+    "en": "NVIDIA model, ~88 MB (CC BY 4.0: NVIDIA credit required)"
+   },
+   "license": {
+    "id": "CC BY 4.0",
+    "label": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "NVIDIA TitaNet-Large, ONNX conversion for Wasper"
+   },
+   "source": "huggingface.co/osa911/wasper-speaker-titanet-v1 (from nvidia/speakerverification_en_titanet_large)",
+   "files": [
+    {
+     "path": "models/speaker/titanet_large.onnx",
+     "url": [
+      "https://huggingface.co/osa911/wasper-speaker-titanet-v1/resolve/f51c5fd7a2ded387463ecd9292da95e091918853/titanet_encoder_decoder_v1.onnx"
+     ],
+     "sha256": "e3c4344ef048f4ee7625a04d9cc26b714200269cde13bd359bb8312083361ad2",
+     "size": 88616279,
+     "head": "ae9d91fb8cb97993b8aac2c76df340c82718749a3402015d996e1a02f35a8a90",
+     "tail": "bb57da1c90c934ae499f122ee14667871932129511485a1c154f9dd21a4250cb"
+    },
+    {
+     "path": "models/speaker/titanet_frontend_v1.onnx",
+     "url": [
+      "https://huggingface.co/osa911/wasper-speaker-titanet-v1/resolve/f51c5fd7a2ded387463ecd9292da95e091918853/titanet_frontend_v1.onnx"
+     ],
+     "sha256": "c80b20a56e7c67fcc52a09ba06023ece6f06abf0edd23e73ab6a026b0920cbff",
+     "size": 3710051,
+     "head": "4198d0a4224e05360921c510ebabf315cc1d7ab3029a3b09cd3a90351c891747",
+     "tail": "1d2dd52649d6a0fc1130fab4197b449784a1a7c136becd4c4cd000dfdebedce9"
+    }
+   ],
+   "expect": [
+    {
+     "path": "models/speaker/titanet_large.onnx",
+     "size": 88616279,
+     "sha256": "e3c4344ef048f4ee7625a04d9cc26b714200269cde13bd359bb8312083361ad2",
+     "head": "ae9d91fb8cb97993b8aac2c76df340c82718749a3402015d996e1a02f35a8a90",
+     "tail": "bb57da1c90c934ae499f122ee14667871932129511485a1c154f9dd21a4250cb"
+    },
+    {
+     "path": "models/speaker/titanet_frontend_v1.onnx",
+     "size": 3710051,
+     "sha256": "c80b20a56e7c67fcc52a09ba06023ece6f06abf0edd23e73ab6a026b0920cbff",
+     "head": "4198d0a4224e05360921c510ebabf315cc1d7ab3029a3b09cd3a90351c891747",
+     "tail": "1d2dd52649d6a0fc1130fab4197b449784a1a7c136becd4c4cd000dfdebedce9"
+    }
+   ],
+   "profiles": [
+    "standard"
+   ],
+   "size": 92326330,
+   "mirrors": [
+    "https://huggingface.co/osa911/wasper-speaker-titanet-v1/resolve/f51c5fd7a2ded387463ecd9292da95e091918853/titanet_encoder_decoder_v1.onnx"
+   ],
+   "sha256": null,
+   "head": null,
+   "tail": null
+  },
+  {
+   "id": "titanet_notice",
+   "kind": "copy",
+   "tier": "required",
+   "group": "service",
+   "name": {
+    "ja": "TitaNetライセンス文書（NVIDIA）",
+    "ru": "тексты лицензии TitaNet (NVIDIA)",
+    "en": "TitaNet licence texts (NVIDIA)"
+   },
+   "desc": {
+    "ja": "CC BY 4.0が要求するクレジット",
+    "ru": "атрибуция, которую требует CC BY 4.0",
+    "en": "attribution required by CC BY 4.0"
+   },
+   "license": {
+    "id": "CC BY 4.0",
+    "label": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "NVIDIA TitaNet-Large, ONNX conversion for Wasper"
+   },
+   "source": "docs/licenses",
+   "mirrors": [],
+   "files": [
+    {
+     "path": "models/speaker/titanet_NOTICE",
+     "copy": "docs/licenses/titanet_NOTICE",
+     "size": 84,
+     "sha256": "0917cdeb0354983ec46ae901b053381e74ab3aff9dd8104596be75d57551c585",
+     "head": "0917cdeb0354983ec46ae901b053381e74ab3aff9dd8104596be75d57551c585",
+     "tail": "0917cdeb0354983ec46ae901b053381e74ab3aff9dd8104596be75d57551c585"
+    },
+    {
+     "path": "models/speaker/titanet_CC-BY-4.0.txt",
+     "copy": "docs/licenses/titanet_CC-BY-4.0.txt",
+     "size": 101,
+     "sha256": "694e3ba870cb2be6052650a6ed5d52a4de93b12c3bc3ad1c8ac1db21c0a3224c",
+     "head": "694e3ba870cb2be6052650a6ed5d52a4de93b12c3bc3ad1c8ac1db21c0a3224c",
+     "tail": "694e3ba870cb2be6052650a6ed5d52a4de93b12c3bc3ad1c8ac1db21c0a3224c"
+    },
+    {
+     "path": "models/speaker/ATTRIBUTION.md",
+     "copy": "docs/licenses/titanet_ATTRIBUTION.md",
+     "size": 169,
+     "sha256": "4bd34f4997739beee445207bdcca13ebd7f266b73a869dc4e374649394112c4e",
+     "head": "4bd34f4997739beee445207bdcca13ebd7f266b73a869dc4e374649394112c4e",
+     "tail": "4bd34f4997739beee445207bdcca13ebd7f266b73a869dc4e374649394112c4e"
+    },
+    {
+     "path": "models/speaker/CC-BY-4.0.txt",
+     "copy": "docs/licenses/CC-BY-4.0.txt",
+     "size": 18657,
+     "sha256": "9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411",
+     "head": "9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411",
+     "tail": "9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411"
+    }
+   ],
+   "expect": [
+    {
+     "path": "models/speaker/titanet_NOTICE",
+     "size": 84,
+     "sha256": "0917cdeb0354983ec46ae901b053381e74ab3aff9dd8104596be75d57551c585",
+     "head": "0917cdeb0354983ec46ae901b053381e74ab3aff9dd8104596be75d57551c585",
+     "tail": "0917cdeb0354983ec46ae901b053381e74ab3aff9dd8104596be75d57551c585"
+    },
+    {
+     "path": "models/speaker/titanet_CC-BY-4.0.txt",
+     "size": 101,
+     "sha256": "694e3ba870cb2be6052650a6ed5d52a4de93b12c3bc3ad1c8ac1db21c0a3224c",
+     "head": "694e3ba870cb2be6052650a6ed5d52a4de93b12c3bc3ad1c8ac1db21c0a3224c",
+     "tail": "694e3ba870cb2be6052650a6ed5d52a4de93b12c3bc3ad1c8ac1db21c0a3224c"
+    },
+    {
+     "path": "models/speaker/ATTRIBUTION.md",
+     "size": 169,
+     "sha256": "4bd34f4997739beee445207bdcca13ebd7f266b73a869dc4e374649394112c4e",
+     "head": "4bd34f4997739beee445207bdcca13ebd7f266b73a869dc4e374649394112c4e",
+     "tail": "4bd34f4997739beee445207bdcca13ebd7f266b73a869dc4e374649394112c4e"
+    },
+    {
+     "path": "models/speaker/CC-BY-4.0.txt",
+     "size": 18657,
+     "sha256": "9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411",
+     "head": "9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411",
+     "tail": "9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411"
+    }
+   ],
+   "profiles": [
+    "standard"
+   ],
+   "size": 19011,
+   "sha256": null,
+   "head": null,
+   "tail": null
+  },
+  {
+   "id": "mt_idx2b",
+   "kind": "files",
+   "tier": "recommended",
+   "group": "mt",
+   "name": {
+    "ja": "Index-Translate 2B（軽量）",
+    "ru": "Index-Translate 2B (компактная модель)",
+    "en": "Index-Translate 2B (compact)"
+   },
+   "desc": {
+    "ja": "約1.3 GB。CPUやビデオメモリの少ないGPU向け",
+    "ru": "Около 1,3 ГБ. Для процессора и видеокарт с небольшим объёмом памяти",
+    "en": "About 1.3 GB. For CPUs and graphics cards with limited memory"
+   },
+   "profiles": [
+    "standard",
+    "cpu"
+   ],
+   "default": false,
+   "license": {
+    "id": "apache-2.0",
+    "label": "Apache-2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "attribution": null
+   },
+   "source": "huggingface.co/IndexTeam/Index-Translate-2B-GGUF",
+   "files": [
+    {
+     "path": "models/index-translate-2b-gguf/Index-Translate-2B.Q4_K_M.gguf",
+     "url": [
+      "https://huggingface.co/IndexTeam/Index-Translate-2B-GGUF/resolve/3a0eca6ce931d88d00614d427ab3ed8ff0743902/Index-Translate-2B.Q4_K_M.gguf",
+      "https://modelscope.ai/models/IndexTeam/Index-Translate-2B-GGUF/resolve/master/Index-Translate-2B.Q4_K_M.gguf",
+      "https://modelscope.cn/models/IndexTeam/Index-Translate-2B-GGUF/resolve/master/Index-Translate-2B.Q4_K_M.gguf"
+     ],
+     "size": 1312164352,
+     "sha256": "044b313d29342bd3b2c77cbb64023ca0d209bd9b3247763f9d162767ef2d746a",
+     "head": "04b172948671e6f86558511f30b779f0f29eb0c6f6f924d1ccca52932f53d42c",
+     "tail": "c74f13eb408133367e965b97fa814dc2b2d90d25820c5b97d5df1f39243ce943"
+    },
+    {
+     "path": "models/index-translate-2b-gguf/README.md",
+     "copy": "docs/licenses/idx2b_README.md",
+     "url": [
+      "https://huggingface.co/IndexTeam/Index-Translate-2B-GGUF/resolve/3a0eca6ce931d88d00614d427ab3ed8ff0743902/README.md",
+      "https://modelscope.ai/models/IndexTeam/Index-Translate-2B-GGUF/resolve/master/README.md",
+      "https://modelscope.cn/models/IndexTeam/Index-Translate-2B-GGUF/resolve/master/README.md"
+     ],
+     "size": 6723,
+     "sha256": "b7366cd52681819e5493803fbb40cff66728abf58b63b9e980fbb314a46460c0",
+     "head": "b7366cd52681819e5493803fbb40cff66728abf58b63b9e980fbb314a46460c0",
+     "tail": "b7366cd52681819e5493803fbb40cff66728abf58b63b9e980fbb314a46460c0"
+    },
+    {
+     "path": "models/index-translate-2b-gguf/SHA256SUMS.txt",
+     "copy": "docs/licenses/idx2b_SHA256SUMS.txt",
+     "url": [
+      "https://huggingface.co/IndexTeam/Index-Translate-2B-GGUF/resolve/3a0eca6ce931d88d00614d427ab3ed8ff0743902/SHA256SUMS.txt",
+      "https://modelscope.ai/models/IndexTeam/Index-Translate-2B-GGUF/resolve/master/SHA256SUMS.txt",
+      "https://modelscope.cn/models/IndexTeam/Index-Translate-2B-GGUF/resolve/master/SHA256SUMS.txt"
+     ],
+     "size": 1358,
+     "sha256": "bb811c50717048d142359183b5b8ce65633da275752a7e26f62f9cd989e2dc12",
+     "head": "bb811c50717048d142359183b5b8ce65633da275752a7e26f62f9cd989e2dc12",
+     "tail": "bb811c50717048d142359183b5b8ce65633da275752a7e26f62f9cd989e2dc12"
+    },
+    {
+     "path": "models/index-translate-2b-gguf/LICENSE.Apache-2.0",
+     "copy": "docs/licenses/APACHE-2.0.txt",
+     "size": 11358,
+     "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+     "head": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+     "tail": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    }
+   ],
+   "expect": [
+    {
+     "path": "models/index-translate-2b-gguf/Index-Translate-2B.Q4_K_M.gguf",
+     "size": 1312164352,
+     "sha256": "044b313d29342bd3b2c77cbb64023ca0d209bd9b3247763f9d162767ef2d746a",
+     "head": "04b172948671e6f86558511f30b779f0f29eb0c6f6f924d1ccca52932f53d42c",
+     "tail": "c74f13eb408133367e965b97fa814dc2b2d90d25820c5b97d5df1f39243ce943"
+    },
+    {
+     "path": "models/index-translate-2b-gguf/README.md",
+     "size": 6723,
+     "sha256": "b7366cd52681819e5493803fbb40cff66728abf58b63b9e980fbb314a46460c0",
+     "head": "b7366cd52681819e5493803fbb40cff66728abf58b63b9e980fbb314a46460c0",
+     "tail": "b7366cd52681819e5493803fbb40cff66728abf58b63b9e980fbb314a46460c0"
+    },
+    {
+     "path": "models/index-translate-2b-gguf/SHA256SUMS.txt",
+     "size": 1358,
+     "sha256": "bb811c50717048d142359183b5b8ce65633da275752a7e26f62f9cd989e2dc12",
+     "head": "bb811c50717048d142359183b5b8ce65633da275752a7e26f62f9cd989e2dc12",
+     "tail": "bb811c50717048d142359183b5b8ce65633da275752a7e26f62f9cd989e2dc12"
+    },
+    {
+     "path": "models/index-translate-2b-gguf/LICENSE.Apache-2.0",
+     "size": 11358,
+     "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+     "head": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+     "tail": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    }
+   ],
+   "size": 1312183791,
+   "mirrors": [
+    "https://huggingface.co/IndexTeam/Index-Translate-2B-GGUF/resolve/3a0eca6ce931d88d00614d427ab3ed8ff0743902/Index-Translate-2B.Q4_K_M.gguf",
+    "https://modelscope.ai/models/IndexTeam/Index-Translate-2B-GGUF/resolve/master/Index-Translate-2B.Q4_K_M.gguf",
+    "https://modelscope.cn/models/IndexTeam/Index-Translate-2B-GGUF/resolve/master/Index-Translate-2B.Q4_K_M.gguf"
+   ],
+   "sha256": null,
+   "head": null,
+   "tail": null
+  },
+  {
+   "id": "mt_hymt7b",
+   "kind": "files",
+   "tier": "recommended",
+   "group": "mt",
+   "name": {
+    "ja": "Hy-MT2 7B（翻訳・バランス）",
+    "ru": "Hy-MT2 7B (перевод, баланс)",
+    "en": "Hy-MT2 7B (translation, balanced)"
+   },
+   "desc": {
+    "ja": "約4.4 GB。VRAM 8 GB以上向け",
+    "ru": "~4,4 ГБ; для 8 ГБ видеопамяти и больше",
+    "en": "~4.4 GB; needs 8 GB+ VRAM"
+   },
+   "profiles": [
+    "standard"
+   ],
+   "default": true,
+   "license": {
+    "id": "apache-2.0",
+    "label": "Apache-2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "attribution": null
+   },
+   "source": "huggingface.co/tencent/Hy-MT2-7B-GGUF",
+   "files": [
+    {
+     "path": "models/hy-mt2-7b-gguf/Hy-MT2-7B-Q4_K_M.gguf",
+     "url": [
+      "https://huggingface.co/tencent/Hy-MT2-7B-GGUF/resolve/0924f827befbb4f3db4cea8a07dc74fa94024662/Hy-MT2-7B-Q4_K_M.gguf",
+      "https://modelscope.ai/models/Tencent-Hunyuan/Hy-MT2-7B-GGUF/resolve/master/Hy-MT2-7B-Q4_K_M.gguf",
+      "https://modelscope.cn/models/Tencent-Hunyuan/Hy-MT2-7B-GGUF/resolve/master/Hy-MT2-7B-Q4_K_M.gguf"
+     ],
+     "size": 4624648896,
+     "sha256": "9f96256500f3fc1ab4d64336b58f52a949a95ad7516b0c229476eef782f9f77b",
+     "head": "481449b7863ac35162f8b81210c44cd22d48ac731fd6efc37e0a4612dd012392",
+     "tail": "f1a05f26bb6a45fba504b2dac2a200b816c36557fce6fc07df6bcf84ab48e42c"
+    },
+    {
+     "path": "models/hy-mt2-7b-gguf/LICENSE.txt",
+     "copy": "docs/licenses/hymt2-7b_LICENSE.txt",
+     "url": [
+      "https://huggingface.co/tencent/Hy-MT2-7B-GGUF/resolve/0924f827befbb4f3db4cea8a07dc74fa94024662/LICENSE.txt",
+      "https://modelscope.ai/models/Tencent-Hunyuan/Hy-MT2-7B-GGUF/resolve/master/LICENSE.txt",
+      "https://modelscope.cn/models/Tencent-Hunyuan/Hy-MT2-7B-GGUF/resolve/master/LICENSE.txt"
+     ],
+     "size": 11635,
+     "sha256": "746750afa6af28fe4f8b326751ad2a40c700d2e5c459c0a1f6a2e76d99ace224",
+     "head": "746750afa6af28fe4f8b326751ad2a40c700d2e5c459c0a1f6a2e76d99ace224",
+     "tail": "746750afa6af28fe4f8b326751ad2a40c700d2e5c459c0a1f6a2e76d99ace224"
+    }
+   ],
+   "expect": [
+    {
+     "path": "models/hy-mt2-7b-gguf/Hy-MT2-7B-Q4_K_M.gguf",
+     "size": 4624648896,
+     "sha256": "9f96256500f3fc1ab4d64336b58f52a949a95ad7516b0c229476eef782f9f77b",
+     "head": "481449b7863ac35162f8b81210c44cd22d48ac731fd6efc37e0a4612dd012392",
+     "tail": "f1a05f26bb6a45fba504b2dac2a200b816c36557fce6fc07df6bcf84ab48e42c"
+    },
+    {
+     "path": "models/hy-mt2-7b-gguf/LICENSE.txt",
+     "size": 11635,
+     "sha256": "746750afa6af28fe4f8b326751ad2a40c700d2e5c459c0a1f6a2e76d99ace224",
+     "head": "746750afa6af28fe4f8b326751ad2a40c700d2e5c459c0a1f6a2e76d99ace224",
+     "tail": "746750afa6af28fe4f8b326751ad2a40c700d2e5c459c0a1f6a2e76d99ace224"
+    }
+   ],
+   "size": 4624660531,
+   "mirrors": [
+    "https://huggingface.co/tencent/Hy-MT2-7B-GGUF/resolve/0924f827befbb4f3db4cea8a07dc74fa94024662/Hy-MT2-7B-Q4_K_M.gguf",
+    "https://modelscope.ai/models/Tencent-Hunyuan/Hy-MT2-7B-GGUF/resolve/master/Hy-MT2-7B-Q4_K_M.gguf",
+    "https://modelscope.cn/models/Tencent-Hunyuan/Hy-MT2-7B-GGUF/resolve/master/Hy-MT2-7B-Q4_K_M.gguf"
+   ],
+   "sha256": null,
+   "head": null,
+   "tail": null
+  },
+  {
+   "id": "mt_idx9b",
+   "kind": "files",
+   "tier": "optional",
+   "group": "mt",
+   "name": {
+    "ja": "Index-Translate 9B（翻訳・最高品質）",
+    "ru": "Index-Translate 9B (перевод, лучшее)",
+    "en": "Index-Translate 9B (translation, best)"
+   },
+   "desc": {
+    "ja": "約5.5 GB。VRAM 12 GB以上向け",
+    "ru": "~5,5 ГБ; для 12 ГБ видеопамяти и больше",
+    "en": "~5.5 GB; needs 12 GB+ VRAM"
+   },
+   "profiles": [
+    "standard"
+   ],
+   "default": false,
+   "license": {
+    "id": "apache-2.0",
+    "label": "Apache-2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "attribution": null
+   },
+   "source": "huggingface.co/IndexTeam/Index-Translate-9B-GGUF",
+   "files": [
+    {
+     "path": "models/index-translate-9b-gguf/Index-Translate-9B.Q4_K_M.gguf",
+     "url": [
+      "https://huggingface.co/IndexTeam/Index-Translate-9B-GGUF/resolve/645939fbab839a656f1bc39975a872bc8ad749f8/Index-Translate-9B.Q4_K_M.gguf",
+      "https://modelscope.ai/models/IndexTeam/Index-Translate-9B-GGUF/resolve/master/Index-Translate-9B.Q4_K_M.gguf",
+      "https://modelscope.cn/models/IndexTeam/Index-Translate-9B-GGUF/resolve/master/Index-Translate-9B.Q4_K_M.gguf"
+     ],
+     "size": 5780090304,
+     "sha256": "9cc6758b0007f4cbf42ea3400768cbff91ae74ef8d640e467158348426d33713",
+     "head": "d80de10edd5e917368db148972dd07607667e81acc90395ec57b941f9affebec",
+     "tail": "c8f75e8edf604012df5585426a38e3f805e5cb10421812c20090a0ecfbe74c11"
+    },
+    {
+     "path": "models/index-translate-9b-gguf/README.md",
+     "copy": "docs/licenses/idx9b_README.md",
+     "url": [
+      "https://huggingface.co/IndexTeam/Index-Translate-9B-GGUF/resolve/645939fbab839a656f1bc39975a872bc8ad749f8/README.md",
+      "https://modelscope.ai/models/IndexTeam/Index-Translate-9B-GGUF/resolve/master/README.md",
+      "https://modelscope.cn/models/IndexTeam/Index-Translate-9B-GGUF/resolve/master/README.md"
+     ],
+     "size": 6724,
+     "sha256": "753178a0de566bc1bff02bbf38208bd9a9e0cb54a71603796043340f69546189",
+     "head": "753178a0de566bc1bff02bbf38208bd9a9e0cb54a71603796043340f69546189",
+     "tail": "753178a0de566bc1bff02bbf38208bd9a9e0cb54a71603796043340f69546189"
+    },
+    {
+     "path": "models/index-translate-9b-gguf/SHA256SUMS.txt",
+     "copy": "docs/licenses/idx9b_SHA256SUMS.txt",
+     "url": [
+      "https://huggingface.co/IndexTeam/Index-Translate-9B-GGUF/resolve/645939fbab839a656f1bc39975a872bc8ad749f8/SHA256SUMS.txt",
+      "https://modelscope.ai/models/IndexTeam/Index-Translate-9B-GGUF/resolve/master/SHA256SUMS.txt",
+      "https://modelscope.cn/models/IndexTeam/Index-Translate-9B-GGUF/resolve/master/SHA256SUMS.txt"
+     ],
+     "size": 1358,
+     "sha256": "3e53af75fb8137b72c6bf5b2b8d76bde67beb600c31d2efcba306a3a4db7b6f2",
+     "head": "3e53af75fb8137b72c6bf5b2b8d76bde67beb600c31d2efcba306a3a4db7b6f2",
+     "tail": "3e53af75fb8137b72c6bf5b2b8d76bde67beb600c31d2efcba306a3a4db7b6f2"
+    },
+    {
+     "path": "models/index-translate-9b-gguf/LICENSE.Apache-2.0",
+     "copy": "docs/licenses/APACHE-2.0.txt",
+     "size": 11358,
+     "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+     "head": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+     "tail": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    }
+   ],
+   "expect": [
+    {
+     "path": "models/index-translate-9b-gguf/Index-Translate-9B.Q4_K_M.gguf",
+     "size": 5780090304,
+     "sha256": "9cc6758b0007f4cbf42ea3400768cbff91ae74ef8d640e467158348426d33713",
+     "head": "d80de10edd5e917368db148972dd07607667e81acc90395ec57b941f9affebec",
+     "tail": "c8f75e8edf604012df5585426a38e3f805e5cb10421812c20090a0ecfbe74c11"
+    },
+    {
+     "path": "models/index-translate-9b-gguf/README.md",
+     "size": 6724,
+     "sha256": "753178a0de566bc1bff02bbf38208bd9a9e0cb54a71603796043340f69546189",
+     "head": "753178a0de566bc1bff02bbf38208bd9a9e0cb54a71603796043340f69546189",
+     "tail": "753178a0de566bc1bff02bbf38208bd9a9e0cb54a71603796043340f69546189"
+    },
+    {
+     "path": "models/index-translate-9b-gguf/SHA256SUMS.txt",
+     "size": 1358,
+     "sha256": "3e53af75fb8137b72c6bf5b2b8d76bde67beb600c31d2efcba306a3a4db7b6f2",
+     "head": "3e53af75fb8137b72c6bf5b2b8d76bde67beb600c31d2efcba306a3a4db7b6f2",
+     "tail": "3e53af75fb8137b72c6bf5b2b8d76bde67beb600c31d2efcba306a3a4db7b6f2"
+    },
+    {
+     "path": "models/index-translate-9b-gguf/LICENSE.Apache-2.0",
+     "size": 11358,
+     "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+     "head": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+     "tail": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    }
+   ],
+   "size": 5780109744,
+   "mirrors": [
+    "https://huggingface.co/IndexTeam/Index-Translate-9B-GGUF/resolve/645939fbab839a656f1bc39975a872bc8ad749f8/Index-Translate-9B.Q4_K_M.gguf",
+    "https://modelscope.ai/models/IndexTeam/Index-Translate-9B-GGUF/resolve/master/Index-Translate-9B.Q4_K_M.gguf",
+    "https://modelscope.cn/models/IndexTeam/Index-Translate-9B-GGUF/resolve/master/Index-Translate-9B.Q4_K_M.gguf"
+   ],
+   "sha256": null,
+   "head": null,
+   "tail": null
+  }
+ ]
+}

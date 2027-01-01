@@ -1,0 +1,2065 @@
+<!DOCTYPE html>
+<html lang="en" translate="no" class="notranslate">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<link rel="icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="16x16" href="/logo16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/logo32.png">
+<title>Local STAFF — セットアップ</title>
+<style>
+:root{
+  --g900:#0d3b2e; --g700:#14664d; --g500:#1f9d6e; --g300:#7fd4ae;
+  --g100:#e3f4ec; --g050:#f0f9f5; --bg:#f2f7f4; --card:#ffffff; --ink:#17251f;
+  --mut:#52685e; --danger:#a5382c; --line:#dce9e2; --soft:#f7faf8; --amber:#895411;
+--r-panel:16px; --r-elem:10px; --r-btn:10px;
+--spring:cubic-bezier(.21,.78,.25,1.1);
+--sans:"Inter","Noto Sans JP","Segoe UI","Yu Gothic UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--ink);font-size:15px;line-height:1.42;
+  padding:clamp(14px,3vh,38px) 20px 20px;overflow-wrap:anywhere}
+.wrap{max-width:844px;margin:0 auto}
+.logo{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.logo .mark{width:40px;height:40px;border-radius:10px;flex:none;box-shadow:0 2px 5px #0d3b2e1c}
+.logo h1{font-size:25px;font-weight:800;color:var(--g900);letter-spacing:.3px;line-height:1.05}
+.logo h1 span{color:var(--g500)}
+.langs{margin-inline-start:auto;display:flex;gap:6px;max-width:48%}
+.langs select{font:inherit;font-size:14px;padding:7px 12px;border-radius:var(--r-elem);cursor:pointer;
+  field-sizing:content;min-width:105px;max-width:100%;border:1px solid var(--line);background:var(--card);color:var(--g900)}
+:focus-visible{outline:3px solid var(--g500);outline-offset:3px}
+.card{padding:clamp(18px,3vw,32px);background:var(--card);border:1px solid var(--line);
+  border-radius:20px;box-shadow:0 14px 36px #0b42320a,0 2px 6px #0b423204;animation:arrive .32s var(--spring)}
+@keyframes arrive{from{transform:translateY(7px);opacity:.2}}
+h2{font-size:clamp(20px,2.2vw,26px);font-weight:720;line-height:1.25;color:var(--g900);text-wrap:balance}
+.sub,.ghint{color:var(--mut);font-size:14px;margin-top:5px}
+.intro,.file-head,.card-top,.stage-head,.actions,.stats,.row{display:flex;align-items:center;gap:14px}
+.intro{align-items:flex-start;margin-bottom:18px}
+.mark-icon{width:46px;height:46px;flex:none;display:grid;place-items:center;background:var(--g100);
+  border-radius:14px;color:var(--g700)}
+.mark-icon svg{width:26px;height:26px;display:block;stroke:currentColor;stroke-width:1.8;fill:none;
+  stroke-linecap:round;stroke-linejoin:round}
+.legal{margin:0 0 14px 0;font-size:13px;color:var(--mut)}
+.legal summary{color:var(--g700);width:fit-content;font-weight:600;cursor:pointer}
+.note{margin-top:8px;font-size:13px;line-height:1.5}
+details[open] .note{animation:arrive .24s ease-out}
+.legal .terms{margin-top:10px;display:grid;gap:5px}
+.terms div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px 16px;
+  border-bottom:1px solid var(--line);padding:4px 0;overflow-wrap:anywhere}
+.bundle{background:var(--soft);border:1px solid var(--line);border-radius:var(--r-panel);margin-bottom:12px}
+.bundle summary{display:flex;align-items:center;cursor:pointer;gap:10px;padding:13px 16px;list-style:none;font-weight:650;
+  font-size:15px;color:var(--g900)}
+.bundle summary::-webkit-details-marker{display:none}
+.bundle summary::after{content:"";width:7px;height:7px;flex:none;border:solid var(--mut);
+  border-width:0 1.8px 1.8px 0;transform:rotate(45deg) translate(-1px,-1px);margin:0 3px;transition:transform .22s}
+.bundle[open] summary::after{transform:rotate(225deg) translate(-1px,-1px)}
+.bundle .mb,.it .mb{margin-inline-start:auto;color:var(--mut);font-weight:500;font-size:13px;white-space:nowrap;
+  direction:ltr;font-variant-numeric:tabular-nums}
+.bundle .contents{border-top:1px solid var(--line);padding:5px 14px 9px}
+.bundle[open] .contents{animation:arrive .2s ease-out}
+.bundle .it{padding:7px 3px;border-bottom:1px solid var(--line)}
+.bundle .it:last-child{border-bottom:0}
+.bundle .it:has(:disabled) input{accent-color:var(--mut)}
+.bundle .it:has(:disabled){cursor:default}
+.pill{padding:3px 8px;border-radius:6px;font-size:12px;color:var(--g700);background:var(--g100);
+  font-weight:650;line-height:1.35;white-space:normal}
+.grp{color:var(--g900);font-size:17px;margin-top:18px;line-height:1.3}
+.ghint{margin:4px 0 11px;font-size:13px}
+.it{display:flex;align-items:center;gap:11px;cursor:pointer;font-size:14px;min-width:0}
+.it input{accent-color:var(--g700);width:18px;height:18px;cursor:inherit;flex:none}
+.it .item-name{display:flex;flex-direction:column;gap:3px;min-width:0}
+.it .ds{font-size:12px;color:var(--mut);font-weight:450}
+.it .ds.err,.fails{color:var(--danger)}
+.it .nm{font-weight:600}
+.models{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.models .it{padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-elem);min-height:68px;
+  transition:background .18s,border-color .18s,transform .23s var(--spring)}
+.models .it:hover{border-color:var(--g300)}
+.models .it:has(:focus-visible){outline:2px solid var(--g500);outline-offset:2px}
+.models .it:has(:checked){border-color:var(--g500);background:var(--g050)}
+.models .it:active:has(:enabled){transform:scale(.983)}
+.models .it .nm{color:var(--g900);font-size:15px}
+.models .it .pill{width:fit-content}
+.actions{gap:12px;justify-content:space-between;flex-wrap:wrap;margin:18px -4px -8px;padding:14px 4px 8px;
+  border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--card);z-index:2}
+.sources{flex:1 0 100%;min-width:0;line-height:1.45;color:var(--mut);font-size:13px;overflow-wrap:anywhere}
+.sources summary{cursor:pointer;color:var(--g700);font-weight:600}
+.sources summary bdi{font-weight:400;color:var(--ink)}
+.sources .sites{display:block;color:var(--ink);text-align:start;unicode-bidi:isolate}
+.actions:has(.sources details[open]){position:static}
+.sources .by{padding-inline-end:6px}
+.sources .by > div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:2px 12px;
+  padding:7px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.sources .by bdi{grid-column:2;font-size:12px}
+.sources .by b{color:var(--ink);grid-row:1/3;font-weight:600}
+.sources .by > bdi:last-child{color:var(--g700)}
+.sources .by b bdi{color:var(--mut);font-weight:400}
+.sources .allow{display:block;margin-top:3px}
+#runCard .sources{margin-top:12px}
+@media(max-width:540px){
+  .sources .by > div{display:flex;flex-direction:column}
+  .actions{position:static}
+}
+.tot{font-size:13px;color:var(--mut);display:grid;gap:2px;flex:1 1 180px}
+.tot .need{font-size:15px;color:var(--g900);font-weight:600}
+.tot b{font-variant-numeric:tabular-nums}
+.warn,.fails,.connection{background:#fff5e7;color:var(--amber);font-size:14px;line-height:1.4;
+  padding:10px 14px;border-radius:var(--r-elem);margin-top:10px}
+.fails{color:var(--danger);background:#fff3f0;white-space:pre-line}
+#launchErr{font:13px/1.45 Consolas,monospace;direction:ltr;text-align:left}
+.row{gap:10px;flex-wrap:wrap}
+.actions .row{flex-direction:row-reverse}
+.basic-option{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;
+  margin:14px 0;padding:12px;border-radius:var(--r-btn);background:var(--g050)}
+.basic-option .ds{flex:1 1 225px;margin:0;line-height:1.45}
+.basic-option .btn{color:var(--g900);border-color:var(--line);background:var(--card);max-width:100%;overflow-wrap:anywhere}
+.btn{padding:10px 19px;min-height:42px;cursor:pointer;font:inherit;font-size:15px;
+  border-radius:var(--r-btn);font-weight:650;border:1px solid transparent;
+  transition:transform .18s var(--spring),background-color .15s,opacity .15s,color .15s;
+  display:inline-flex;justify-content:center;align-items:center;gap:8px}
+.btn.go{background:var(--g700);color:var(--card);box-shadow:0 4px 12px #14664d23}
+.btn.no{background:var(--card);color:var(--mut);border-color:var(--line)}
+.btn.go:enabled:hover{background:var(--g900)}
+.btn.no:enabled:hover{background:var(--g050);color:var(--g900)}
+.btn:enabled:active{transform:scale(.965)}
+.btn:disabled{opacity:.53;cursor:default}
+.btn[aria-busy=true]{opacity:.86;cursor:progress}
+.btn[aria-busy=true]::before,.pulse::before{content:"";display:inline-block;width:13px;height:13px;flex:none;
+  border-radius:50%;border:2px solid currentColor;border-inline-end-color:transparent;animation:rot .85s linear infinite}
+.hide,[hidden]{display:none!important}
+.stage-head{justify-content:space-between;gap:18px;margin-bottom:17px}
+.stage-head b{font-size:24px;color:var(--g700);font-variant-numeric:tabular-nums;direction:ltr}
+.bar{height:11px;overflow:hidden;background:var(--g100);border-radius:99px}
+.bar i{display:block;width:0;height:100%;background:var(--g500);transition:width .55s ease-out;border-radius:inherit;overflow:hidden}
+.bar.busy i::after{content:"";display:block;width:100%;height:100%;background:linear-gradient(90deg,transparent,#ffffff61,transparent);
+  animation:scan 2.3s linear infinite}
+@keyframes scan{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.pline{display:flex;gap:8px 18px;flex-wrap:wrap;color:var(--mut);font-size:14px;margin:12px 0 0;
+  font-variant-numeric:tabular-nums}
+.pline b{color:var(--ink)}
+#cur{margin-top:24px;padding:15px;background:var(--soft);border-radius:var(--r-panel);display:flex;gap:11px;
+  align-items:center;font-weight:600;color:var(--g700)}
+#cur::before{flex:none}
+#runCard .row,#launchCard .row{margin-top:22px}
+.spin{display:flex;margin:24px 0 16px}
+.spin i{display:block;width:42px;height:42px;border-radius:50%;border:3px solid var(--g100);
+  border-top-color:var(--g500);animation:rot 1s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.connection{margin-bottom:12px}
+@media(max-width:670px){
+  body{padding:12px}
+  .models{grid-template-columns:1fr}
+  .actions{padding-top:10px}
+  .actions .row{width:100%;gap:8px}
+  .actions .row .btn{flex:1 1 38%;padding:9px}
+  .intro{gap:10px}
+  .mark-icon{display:none}
+  .bundle summary{flex-wrap:wrap;gap:7px;padding:11px}
+  .bundle summary .mb{font-size:12px}
+  .logo h1{font-size:19px}
+  .logo .mark{width:33px;height:33px}
+}
+@media(max-height:540px){.actions{position:static}}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo">
+    <img class="mark" src="/logo.svg" alt="" aria-hidden="true">
+    <h1>Local <span>STAFF</span></h1>
+    <div class="langs" id="langs"></div>
+  </div>
+
+
+  <div class="connection hide" id="connection" role="status"></div>
+  <div class="card" id="askCard" aria-labelledby="q">
+    <div class="intro">
+      <div class="mark-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v3a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-3"/></svg></div>
+      <div><h2 id="q"></h2><div class="sub" id="qsub"></div></div>
+    </div>
+    <div class="note mrow" id="modeRow" hidden></div>
+    <details class="legal"><summary id="licTitle"></summary>
+      <div class="note" id="licNote"></div><div class="terms" id="terms"></div>
+    </details>
+    <div id="groups"></div>
+    <div id="alerts" role="status"></div>
+    <div class="basic-option hide" id="cpuFallback">
+      <span class="ds" id="cpuHelp"></span>
+      <div class="sources" id="cpuSources" hidden></div>
+      <button class="btn no" id="btnCpu" aria-describedby="cpuHelp cpuSources"></button>
+    </div>
+    <div class="actions">
+      <div class="sources" id="askSources" hidden></div>
+      <div class="tot" id="tot" aria-live="polite"></div>
+      <div class="row">
+        <button class="btn go" id="btnGo" aria-describedby="askSources" disabled></button>
+        <button class="btn no" id="btnClose"></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card hide" id="runCard">
+    <div class="stage-head"><h2 id="runTitle" role="status"></h2><b id="pct"></b></div>
+    <div class="bar" id="progress" role="progressbar" aria-labelledby="runTitle" aria-valuemin="0" aria-valuemax="100"><i id="barFill"></i></div>
+    <div class="pline" id="pline"></div>
+    <div class="sub pulse" id="cur" role="status"></div>
+    <div class="fails hide" id="fails" role="alert"></div>
+    <div class="sources" id="retrySources" hidden></div>
+    <div class="row">
+      <button class="btn go hide" id="btnCont"></button>
+      <button class="btn no hide" id="btnStop" aria-describedby="retrySources"></button>
+      <button class="btn no hide" id="btnBack"></button>
+    </div>
+  </div>
+
+  <div class="card hide" id="launchCard">
+    <h2 id="launchTitle"></h2>
+    <div class="spin"><i></i></div>
+    <div class="sub" id="launchMsg"></div>
+    <div class="pline" id="launchElapsed"></div>
+    <details class="legal hide" id="report"><summary id="detailsLabel"></summary>
+      <div class="fails" id="launchErr"></div>
+    </details>
+    <div class="row">
+      <button class="btn go hide" id="btnOpen"></button>
+      <button class="btn no" id="btnQuit2"></button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const UI = {
+  ja:{
+  sourceTitle:"モデルの配布元", sourceAllow:"「{btn}」を押すと、表示されたサイトからのモデルのダウンロードを許可します。", sourceBy:"ファイル作成元",
+  step:"手順 {i} / {n}",
+  core:"基本コンポーネント", licenses:"ライセンス情報", suggested:"おすすめ",
+  repair:"修復が必要", setupTools:"インストールツール", languageId:"言語の自動判定",
+  speakers:"話者の識別", voices:"声の記憶", speechActivity:"発話区間の検出",
+  cpuModel:"CPU モードではこのモデルが必要です。", extraModels:"追加のダウンロード", chooseModel:"翻訳モデルを 1 つ以上選んでください。",
+  closed:"アプリを終了しました", chooseFiles:"選び直す", retryHelp:"通信状況とディスクの空き容量を確認し、もう一度お試しください。",
+  checking:"ファイルを確認しています…", preparing:"準備しています…", installing:"インストールしています…",
+  stopping:"ダウンロードを停止しています…", reconnecting:"再試行しています…", waiting:"データを待っています…",
+  noReply:"応答がありません。少し待ってからもう一度お試しください。", checkFiles:"必要なファイルが不足しています。選択を確認し、ダウンロードしてください。", launchFailed:"アプリを起動できませんでした",
+  restartHelp:"アプリを閉じて、もう一度起動してください。繰り返す場合は下の詳細を確認してください。", details:"エラーの詳細", uiLang:"表示言語",
+    q:"翻訳の準備",
+    qsub:"不足しているファイルをダウンロードします。準備ができたらオフラインで翻訳できます。",
+    g_libs:"アプリ用ライブラリ", g_runtime:"実行環境", g_asr:"音声認識",
+    g_service:"音声処理", g_mt:"翻訳モデル",
+    dl:"ダウンロード", close:"閉じる", cont:"続ける", stop:"停止",
+    running:"ダウンロード中…", ready:"起動の準備ができました",
+    failed:"インストールが完了しませんでした",
+    need:"今回ダウンロード", total:"全体", free:"ディスク空き",
+    already:"ダウンロード済み", missing:"未ダウンロード", damaged:"破損／再取得",
+    skip:"このPCでは不要", mirrors:"取得先 {n}", speed:"{v} MB/秒", eta:"残り約 {t}",
+    eta_none:"残り —", must:"必須",
+    mt_hint:"このパソコンに合うモデルを選びました。まずは 1 つで十分です。",
+    nvidia:"NVIDIA グラフィックカードを検出しました", amd:"NVIDIA カードなし — CUDA用ファイルは省略します",
+    vc:"Visual C++ 実行環境もインストールします",
+    offline:"インターネットに接続してください（ダウンロードには回線が必要です）",
+    lowfree:"ディスクの空き容量が不足しています",
+    logBtn:"ログ", retry:"再試行",
+    allok:"必要なファイルはすべて揃っています — すぐ続行できます",
+    launch:"起動しています…",
+    launchsub:"プログラムを立ち上げています。数秒かかります。準備ができるとインターフェースが自動的に開きます。",
+    launch_elapsed:"{t} 秒経過",
+    launch_fail:"起動できませんでした。手動で開いてください:",
+    openCpu:"標準モードで開く", getCpu:"標準モード用にダウンロード",
+    modeRow:"動作モード", mAuto:"自動", mStd:"高性能",
+    mCpu:"標準",
+    modeNoteStd:"音声を記憶し、お客様の言語を自動で判定します。",
+    modeNoteCpu:"マイクが2台必要です。お客様の言語を手動で選びます。音声は記憶しません。",
+    modeDet:"自動的に判定されました", cpuNot:"CPUモードでは不要",
+    lowRam:"RAMが8GB未満：動作が遅くなります"
+  },
+  ru:{
+  sourceTitle:"Источники моделей", sourceAllow:"Нажимая «{btn}», вы разрешаете скачать модели с этих сайтов.", sourceBy:"Подготовка файлов",
+  step:"Этап {i} из {n}",
+  core:"Основные компоненты", licenses:"Лицензии компонентов", suggested:"Рекомендуется",
+  repair:"Восстановление", setupTools:"Средства установки", languageId:"Определение языка",
+  speakers:"Различение собеседников", voices:"Запоминание голоса", speechActivity:"Определение начала и конца речи",
+  cpuModel:"Для работы на процессоре нужна эта модель.", extraModels:"Дополнительные компоненты", chooseModel:"Выберите хотя бы одну модель перевода.",
+  closed:"Программа закрыта", chooseFiles:"Изменить выбор", retryHelp:"Проверьте интернет и свободное место на диске. Повторите попытку.",
+  checking:"Проверяем файлы…", preparing:"Подготовка…", installing:"Устанавливаем компоненты…",
+  stopping:"Останавливаем загрузку…", reconnecting:"Повторяем попытку…", waiting:"Ждём данные…",
+  noReply:"Программа пока не отвечает. Повторите попытку через несколько секунд.", checkFiles:"Нужны дополнительные файлы. Проверьте выбор и скачайте их.", launchFailed:"Не удалось запустить приложение",
+  restartHelp:"Закройте приложение и откройте его снова. Если ошибка повторится, посмотрите подробности ниже.", details:"Подробности ошибки", uiLang:"Интерфейс",
+    q:"Подготовка к работе",
+    qsub:"Скачайте недостающие компоненты. После установки можно переводить без интернета.",
+    g_libs:"Библиотеки приложения", g_runtime:"Компоненты запуска", g_asr:"Распознавание речи",
+    g_service:"Обработка звука", g_mt:"Модели перевода",
+    dl:"Скачать", close:"Закрыть", cont:"Продолжить", stop:"Остановить",
+    running:"Скачивание…", ready:"Всё готово к запуску",
+    failed:"Не удалось завершить установку",
+    need:"Нужно скачать", total:"Всего", free:"Свободно на диске",
+    already:"уже скачано", missing:"не скачано", damaged:"повреждено, скачаем заново",
+    skip:"не нужно на этом ПК", mirrors:"зеркал: {n}", speed:"{v} МБ/с", eta:"осталось ~{t}",
+    eta_none:"осталось —", must:"обязательно",
+    mt_hint:"Мы выбрали модель под этот компьютер. Для начала достаточно одной.",
+    nvidia:"Найдена видеокарта NVIDIA", amd:"NVIDIA-карты нет — файлы CUDA пропускаем",
+    vc:"Установим также среду Visual C++",
+    offline:"Нужен интернет для скачивания",
+    lowfree:"Свободного места на диске не хватает",
+    logBtn:"журнал", retry:"Повторить",
+    allok:"Всё уже скачано и цело — можно сразу продолжить",
+    launch:"Запускаю программу…",
+    launchsub:"Поднимаю программу — это несколько секунд. Интерфейс откроется сам, когда всё будет готово.",
+    launch_elapsed:"прошло {t} с",
+    launch_fail:"Запуск не получился. Откройте вручную:",
+    openCpu:"Открыть в обычном режиме", getCpu:"Скачать для обычного режима",
+    modeRow:"Режим работы", mAuto:"Авто", mStd:"Производительный",
+    mCpu:"Обычный",
+    modeNoteStd:"Программа запоминает голос и автоматически определяет язык клиента.",
+    modeNoteCpu:"Нужны два микрофона. Язык клиента выбирается вручную. Голос не запоминается.",
+    modeDet:"определено автоматически", cpuNot:"не нужно в режиме CPU",
+    lowRam:"RAM меньше 8 ГБ: программа будет работать медленнее"
+  },
+  en:{
+  sourceTitle:"Model sources", sourceAllow:"Select “{btn}” to allow model downloads from the listed sites.", sourceBy:"Files prepared by",
+  step:"Step {i} of {n}",
+  core:"Core components", licenses:"Component licenses", suggested:"Recommended",
+  repair:"Repair needed", setupTools:"Installation tools", languageId:"Language detection",
+  speakers:"Speaker detection", voices:"Voice recognition", speechActivity:"Speech detection",
+  cpuModel:"This model is required for CPU mode.", extraModels:"Optional downloads", chooseModel:"Choose at least one translation model.",
+  closed:"App closed", chooseFiles:"Change selection", retryHelp:"Check your connection and free disk space, then try again.",
+  checking:"Checking files…", preparing:"Preparing…", installing:"Installing components…",
+  stopping:"Stopping download…", reconnecting:"Trying again…", waiting:"Waiting for data…",
+  noReply:"The app isn’t responding. Try again in a few seconds.", checkFiles:"More files are needed. Review your selection and download them.", launchFailed:"The app couldn’t start",
+  restartHelp:"Close and reopen the app. If it happens again, check the details below.", details:"Error details", uiLang:"App language",
+    q:"Set up translation",
+    qsub:"Download the missing components. Once installed, you can translate offline.",
+    g_libs:"App libraries", g_runtime:"Runtime components", g_asr:"Speech recognition",
+    g_service:"Audio processing", g_mt:"Translation models",
+    dl:"Download", close:"Close", cont:"Continue", stop:"Stop",
+    running:"Downloading…", ready:"Ready to start",
+    failed:"Setup couldn’t finish",
+    need:"To download", total:"Total", free:"Free disk space",
+    already:"already downloaded", missing:"not downloaded", damaged:"damaged, will re-download",
+    skip:"not needed on this PC", mirrors:"mirrors: {n}", speed:"{v} MB/s", eta:"~{t} left",
+    eta_none:"time left —", must:"required",
+    mt_hint:"We’ve picked a model for this computer. One is enough to get started.",
+    nvidia:"NVIDIA GPU detected", amd:"No NVIDIA GPU — CUDA files are skipped",
+    vc:"The Visual C++ runtime will also be installed",
+    offline:"Internet connection required for downloading",
+    lowfree:"Not enough free disk space",
+    logBtn:"log", retry:"Try again",
+    allok:"Everything is already downloaded and intact — you can continue",
+    launch:"Starting the program…",
+    launchsub:"The program is starting — it takes a few seconds. The interface opens by itself when everything is ready.",
+    launch_elapsed:"{t} s elapsed",
+    launch_fail:"Could not start. Open manually:",
+    openCpu:"Open in standard mode", getCpu:"Download for standard mode",
+    modeRow:"Operating mode", mAuto:"Auto", mStd:"Performance",
+    mCpu:"Standard",
+    modeNoteStd:"The app remembers voices and detects the customer’s language automatically.",
+    modeNoteCpu:"Use two microphones and select the customer’s language manually. Voice memory is off.",
+    modeDet:"detected automatically", cpuNot:"not needed in CPU mode",
+    lowRam:"Less than 8 GB of RAM: the program will run slower"
+  },
+  zh:{
+  sourceTitle:"模型来源", sourceAllow:"点击“{btn}”即表示允许从所列网站下载。", sourceBy:"文件提供方",
+  step:"第 {i} 步，共 {n} 步",
+  core:"基础组件", licenses:"组件许可证", suggested:"推荐",
+  repair:"需要修复", setupTools:"安装工具", languageId:"语言检测",
+  speakers:"说话人区分", voices:"声音记忆", speechActivity:"语音活动检测",
+  cpuModel:"使用 CPU 模式需要此模型。", extraModels:"可选下载", chooseModel:"请至少选择一个翻译模型。",
+  closed:"应用已关闭", chooseFiles:"更改选择", retryHelp:"请检查网络连接和磁盘可用空间，然后重试。",
+  checking:"正在检查文件…", preparing:"正在准备…", installing:"正在安装组件…",
+  stopping:"正在停止下载…", reconnecting:"正在重试…", waiting:"正在等待数据…",
+  noReply:"应用暂无响应，请稍后重试。", checkFiles:"仍缺少必要文件，请检查所选项目并下载。", launchFailed:"应用无法启动",
+  restartHelp:"请关闭应用后重新打开。如果问题仍然存在，请查看下方详情。", details:"错误详情", uiLang:"界面语言",
+    q:"准备翻译",
+    qsub:"下载缺少的组件。安装完成后，无需联网即可翻译。",
+    g_libs:"应用程序库", g_runtime:"运行组件", g_asr:"语音识别",
+    g_service:"音频处理", g_mt:"翻译模型",
+    dl:"下载", close:"关闭", cont:"继续", stop:"停止",
+    running:"正在下载…", ready:"准备就绪",
+    failed:"安装未完成",
+    need:"本次下载", total:"总计", free:"磁盘可用空间",
+    already:"已下载", missing:"未下载", damaged:"损坏／将重新获取",
+    skip:"此电脑不需要", mirrors:"来源 {n}", speed:"{v} MB/秒", eta:"约剩 {t}",
+    eta_none:"剩余 —", must:"必需",
+    mt_hint:"已为这台电脑选好合适的模型。刚开始用一个就够了。",
+    nvidia:"已检测到 NVIDIA 显卡", amd:"没有 NVIDIA 显卡 — 跳过 CUDA 文件",
+    vc:"同时会安装 Visual C++ 运行环境",
+    offline:"请连接网络（下载需要联网）",
+    lowfree:"磁盘可用空间不足",
+    logBtn:"日志", retry:"重试",
+    allok:"所需文件已全部就绪 — 可以直接继续",
+    launch:"正在启动…",
+    launchsub:"程序正在启动，需要几秒。就绪后界面会自动打开。",
+    launch_elapsed:"已过 {t} 秒",
+    launch_fail:"启动失败。请手动打开：",
+    openCpu:"以标准模式打开", getCpu:"下载标准模式所需的文件",
+    modeRow:"运行模式", mAuto:"自动", mStd:"性能", mCpu:"标准",
+    modeNoteStd:"程序会记住声音并自动识别客户的语言。",
+    modeNoteCpu:"需要两个麦克风。请手动选择客户语言。此模式不记忆声音。",
+    modeDet:"已自动检测", cpuNot:"CPU 模式下不需要",
+    lowRam:"内存小于 8 GB：程序运行会变慢"
+
+  },
+  ko:{
+  sourceTitle:"모델 출처", sourceAllow:"‘{btn}’을 누르면 표시된 사이트에서 내려받도록 허용합니다.", sourceBy:"파일 제공자",
+  step:"{n}단계 중 {i}단계",
+  core:"기본 구성 요소", licenses:"구성 요소 라이선스", suggested:"추천",
+  repair:"복구 필요", setupTools:"설치 도구", languageId:"언어 감지",
+  speakers:"화자 구분", voices:"목소리 기억", speechActivity:"발화 감지",
+  cpuModel:"CPU 모드에 필요한 모델입니다.", extraModels:"선택 다운로드", chooseModel:"번역 모델을 하나 이상 선택하세요.",
+  closed:"앱이 종료되었습니다", chooseFiles:"선택 변경", retryHelp:"인터넷 연결과 디스크 여유 공간을 확인한 후 다시 시도하세요.",
+  checking:"파일 확인 중…", preparing:"준비 중…", installing:"구성 요소 설치 중…",
+  stopping:"다운로드 중지 중…", reconnecting:"다시 시도 중…", waiting:"데이터 대기 중…",
+  noReply:"앱이 응답하지 않습니다. 잠시 후 다시 시도하세요.", checkFiles:"필요한 파일이 더 있습니다. 선택한 항목을 확인하고 다운로드하세요.", launchFailed:"앱을 시작할 수 없습니다",
+  restartHelp:"앱을 닫고 다시 여세요. 문제가 반복되면 아래 세부 정보를 확인하세요.", details:"오류 세부 정보", uiLang:"화면 언어",
+    q:"번역 준비",
+    qsub:"필요한 구성 요소를 다운로드하세요. 설치 후에는 인터넷 없이 번역할 수 있습니다.",
+    g_libs:"앱 라이브러리", g_runtime:"실행 구성 요소", g_asr:"음성 인식",
+    g_service:"오디오 처리", g_mt:"번역 모델",
+    dl:"다운로드", close:"닫기", cont:"계속", stop:"중지",
+    running:"다운로드 중…", ready:"시작할 준비가 되었습니다",
+    failed:"설치를 완료할 수 없습니다",
+    need:"이번 다운로드", total:"전체", free:"디스크 여유 공간",
+    already:"다운로드됨", missing:"다운로드되지 않음", damaged:"손상／다시 받음",
+    skip:"이 PC에서는 불필요", mirrors:"받는 곳 {n}", speed:"{v} MB/초", eta:"약 {t} 남음",
+    eta_none:"남은 시간 —", must:"필수",
+    mt_hint:"이 컴퓨터에 맞는 모델을 선택했습니다. 처음에는 하나면 충분합니다.",
+    nvidia:"NVIDIA 그래픽 카드 발견", amd:"NVIDIA 카드 없음 — CUDA 파일 건너뜀",
+    vc:"Visual C++ 실행 환경도 설치합니다",
+    offline:"인터넷 연결이 필요합니다(다운로드에 회선 필요)",
+    lowfree:"디스크 여유 공간이 부족합니다",
+    logBtn:"로그", retry:"다시 시도",
+    allok:"필요한 파일이 모두 준비되었습니다 — 바로 계속할 수 있습니다",
+    launch:"시작하는 중…",
+    launchsub:"프로그램을 띄우는 중이며 몇 초 걸립니다. 준비되면 화면이 자동으로 열립니다.",
+    launch_elapsed:"{t} 초 경과",
+    launch_fail:"시작하지 못했습니다. 직접 여세요:",
+    openCpu:"표준 모드로 열기", getCpu:"표준 모드용 파일 다운로드",
+    modeRow:"작동 모드", mAuto:"자동", mStd:"성능", mCpu:"표준",
+    modeNoteStd:"목소리를 기억하고 고객의 언어를 자동으로 감지합니다.",
+    modeNoteCpu:"마이크 2개가 필요합니다. 고객 언어를 직접 선택하세요. 목소리는 기억하지 않습니다.",
+    modeDet:"자동으로 감지됨", cpuNot:"CPU 모드에서는 불필요",
+    lowRam:"RAM이 8GB 미만: 프로그램이 느려집니다"
+
+  },
+  es:{
+  sourceTitle:"Origen de los modelos", sourceAllow:"Al pulsar «{btn}», permites la descarga desde los sitios indicados.", sourceBy:"Archivos preparados por",
+  step:"Paso {i} de {n}",
+  core:"Componentes básicos", licenses:"Licencias de los componentes", suggested:"Recomendado",
+  repair:"Reparación necesaria", setupTools:"Herramientas de instalación", languageId:"Detección de idioma",
+  speakers:"Identificación de hablantes", voices:"Memoria de voz", speechActivity:"Detección del habla",
+  cpuModel:"El modo CPU requiere este modelo.", extraModels:"Descargas opcionales", chooseModel:"Elige al menos un modelo de traducción.",
+  closed:"Aplicación cerrada", chooseFiles:"Cambiar selección", retryHelp:"Comprueba la conexión y el espacio libre e inténtalo de nuevo.",
+  checking:"Comprobando archivos…", preparing:"Preparando…", installing:"Instalando componentes…",
+  stopping:"Deteniendo descarga…", reconnecting:"Reintentando…", waiting:"Esperando datos…",
+  noReply:"La aplicación no responde. Inténtalo de nuevo en unos segundos.", checkFiles:"Faltan archivos. Revisa la selección y descárgalos.", launchFailed:"No se pudo iniciar la aplicación",
+  restartHelp:"Cierra y vuelve a abrir la aplicación. Si ocurre otra vez, consulta los detalles.", details:"Detalles del error", uiLang:"Idioma de la app",
+    q:"Preparar la traducción",
+    qsub:"Descarga los componentes que faltan. Después podrás traducir sin conexión.",
+    g_libs:"Bibliotecas de la app", g_runtime:"Componentes de ejecución", g_asr:"Reconocimiento de voz",
+    g_service:"Procesamiento de audio", g_mt:"Modelos de traducción",
+    dl:"Descargar", close:"Cerrar", cont:"Continuar", stop:"Detener",
+    running:"Descargando…", ready:"Todo listo para empezar",
+    failed:"No se pudo completar la instalación",
+    need:"A descargar", total:"Total", free:"Espacio libre en disco",
+    already:"ya descargado", missing:"sin descargar", damaged:"dañado, se volverá a descargar",
+    skip:"no hace falta en este PC", mirrors:"fuentes: {n}", speed:"{v} MB/s", eta:"~{t} restante",
+    eta_none:"tiempo restante —", must:"obligatorio",
+    mt_hint:"Ya elegimos un modelo para este equipo. Con uno basta para empezar.",
+    nvidia:"GPU NVIDIA detectada", amd:"Sin GPU NVIDIA — se omiten los archivos CUDA",
+    vc:"También se instalará el entorno Visual C++",
+    offline:"Se necesita internet para descargar",
+    lowfree:"No hay suficiente espacio libre en disco",
+    logBtn:"registro", retry:"Reintentar",
+    allok:"Todo está descargado y completo — puedes continuar",
+    launch:"Iniciando el programa…",
+    launchsub:"El programa está arrancando, tarda unos segundos. La interfaz se abre sola cuando esté lista.",
+    launch_elapsed:"transcurridos {t} s",
+    launch_fail:"No pudo iniciarse. Ábrelo manualmente:",
+    openCpu:"Abrir en modo normal", getCpu:"Descargar para el modo normal",
+    modeRow:"Modo de funcionamiento", mAuto:"Auto", mStd:"Rendimiento", mCpu:"Normal",
+    modeNoteStd:"La aplicación recuerda las voces y detecta automáticamente el idioma del cliente.",
+    modeNoteCpu:"Se necesitan dos micrófonos. El idioma del cliente se elige a mano y no se memorizan las voces.",
+    modeDet:"detectado automáticamente", cpuNot:"no necesario en modo CPU",
+    lowRam:"Menos de 8 GB de RAM: el programa funcionará más lento"
+
+  },
+  fr:{
+  sourceTitle:"Sources des modèles", sourceAllow:"« {btn} » autorise le téléchargement depuis les sites indiqués.", sourceBy:"Fichiers préparés par",
+  step:"Étape {i} sur {n}",
+  core:"Composants de base", licenses:"Licences des composants", suggested:"Recommandé",
+  repair:"À réparer", setupTools:"Outils d’installation", languageId:"Détection de la langue",
+  speakers:"Distinction des interlocuteurs", voices:"Mémorisation des voix", speechActivity:"Détection de la parole",
+  cpuModel:"Ce modèle est nécessaire en mode processeur.", extraModels:"Téléchargements facultatifs", chooseModel:"Sélectionnez au moins un modèle de traduction.",
+  closed:"Application fermée", chooseFiles:"Modifier la sélection", retryHelp:"Vérifiez votre connexion et l’espace disque disponible, puis réessayez.",
+  checking:"Vérification des fichiers…", preparing:"Préparation…", installing:"Installation des composants…",
+  stopping:"Arrêt du téléchargement…", reconnecting:"Nouvelle tentative…", waiting:"En attente de données…",
+  noReply:"L’application ne répond pas. Réessayez dans quelques secondes.", checkFiles:"Des fichiers manquent. Vérifiez la sélection et téléchargez-les.", launchFailed:"L’application n’a pas pu démarrer",
+  restartHelp:"Fermez puis rouvrez l’application. Si le problème persiste, consultez les détails ci-dessous.", details:"Détails de l’erreur", uiLang:"Langue de l’appli",
+    q:"Préparer la traduction",
+    qsub:"Téléchargez les composants manquants. Vous pourrez ensuite traduire hors connexion.",
+    g_libs:"Bibliothèques de l’application", g_runtime:"Composants d’exécution", g_asr:"Reconnaissance vocale",
+    g_service:"Traitement du son", g_mt:"Modèles de traduction",
+    dl:"Télécharger", close:"Fermer", cont:"Continuer", stop:"Arrêter",
+    running:"Téléchargement…", ready:"Tout est prêt",
+    failed:"Installation incomplète",
+    need:"À télécharger", total:"Total", free:"Espace libre sur le disque",
+    already:"déjà téléchargé", missing:"non téléchargé", damaged:"endommagé, à retélécharger",
+    skip:"inutile sur ce PC", mirrors:"sources : {n}", speed:"{v} Mo/s", eta:"~{t} restant",
+    eta_none:"temps restant —", must:"obligatoire",
+    mt_hint:"Un modèle adapté à cet ordinateur est présélectionné. Un seul suffit pour commencer.",
+    nvidia:"GPU NVIDIA détectée", amd:"Pas de GPU NVIDIA — fichiers CUDA ignorés",
+    vc:"L'environnement Visual C++ sera aussi installé",
+    offline:"Une connexion internet est nécessaire pour télécharger",
+    lowfree:"Pas assez d'espace libre sur le disque",
+    logBtn:"journal", retry:"Réessayer",
+    allok:"Tout est déjà téléchargé et intact — vous pouvez continuer",
+    launch:"Démarrage du programme…",
+    launchsub:"Le programme démarre, cela prend quelques secondes. L'interface s'ouvre toute seule quand tout est prêt.",
+    launch_elapsed:"{t} s écoulées",
+    launch_fail:"Impossible de démarrer. Ouvrez manuellement :",
+    openCpu:"Ouvrir en mode standard", getCpu:"Télécharger pour le mode standard",
+    modeRow:"Mode de fonctionnement", mAuto:"Auto", mStd:"Performance", mCpu:"Standard",
+    modeNoteStd:"L’application mémorise les voix et détecte automatiquement la langue du client.",
+    modeNoteCpu:"Deux micros sont nécessaires. Choisissez la langue du client manuellement. Les voix ne sont pas mémorisées.",
+    modeDet:"détecté automatiquement", cpuNot:"inutile en mode CPU",
+    lowRam:"Moins de 8 Go de RAM : le programme sera plus lent"
+
+  },
+  de:{
+  sourceTitle:"Modellquellen", sourceAllow:"Mit „{btn}“ erlauben Sie den Download von den genannten Websites.", sourceBy:"Dateien erstellt von",
+  step:"Schritt {i} von {n}",
+  core:"Grundkomponenten", licenses:"Lizenzen der Komponenten", suggested:"Empfohlen",
+  repair:"Reparatur nötig", setupTools:"Installationswerkzeuge", languageId:"Automatische Sprachwahl",
+  speakers:"Sprecherunterscheidung", voices:"Stimmerkennung", speechActivity:"Erkennung von Sprechpausen",
+  cpuModel:"Der CPU-Modus benötigt dieses Modell.", extraModels:"Optionale Downloads", chooseModel:"Wählen Sie mindestens ein Übersetzungsmodell.",
+  closed:"Programm geschlossen", chooseFiles:"Auswahl ändern", retryHelp:"Prüfen Sie Internetverbindung und freien Speicherplatz und versuchen Sie es erneut.",
+  checking:"Dateien werden geprüft…", preparing:"Vorbereitung…", installing:"Komponenten werden installiert…",
+  stopping:"Download wird gestoppt…", reconnecting:"Neuer Versuch…", waiting:"Warten auf Daten…",
+  noReply:"Die App reagiert nicht. Versuchen Sie es in wenigen Sekunden erneut.", checkFiles:"Weitere Dateien fehlen. Prüfen Sie die Auswahl und laden Sie sie herunter.", launchFailed:"Die App konnte nicht starten",
+  restartHelp:"Schließen Sie die App und öffnen Sie sie erneut. Bei wiederholtem Fehler finden Sie unten Details.", details:"Fehlerdetails", uiLang:"Menüsprache",
+    q:"Übersetzung einrichten",
+    qsub:"Laden Sie die fehlenden Komponenten herunter. Danach können Sie offline übersetzen.",
+    g_libs:"Programmbibliotheken", g_runtime:"Laufzeitkomponenten", g_asr:"Spracherkennung",
+    g_service:"Audioverarbeitung", g_mt:"Übersetzungsmodelle",
+    dl:"Herunterladen", close:"Schließen", cont:"Weiter", stop:"Stopp",
+    running:"Herunterladen…", ready:"Startbereit",
+    failed:"Einrichtung nicht abgeschlossen",
+    need:"Zu laden", total:"Gesamt", free:"Freier Speicherplatz",
+    already:"bereits geladen", missing:"nicht geladen", damaged:"beschädigt, wird neu geladen",
+    skip:"auf diesem PC nicht nötig", mirrors:"Quellen: {n}", speed:"{v} MB/s", eta:"noch ~{t}",
+    eta_none:"Restzeit —", must:"Pflicht",
+    mt_hint:"Ein passendes Modell ist vorausgewählt. Für den Einstieg genügt eines.",
+    nvidia:"NVIDIA-Grafikkarte gefunden", amd:"Keine NVIDIA-Karte — CUDA-Dateien werden übersprungen",
+    vc:"Die Visual-C++-Laufzeitumgebung wird ebenfalls installiert",
+    offline:"Für das Herunterladen ist eine Internetverbindung nötig",
+    lowfree:"Zu wenig freier Speicherplatz",
+    logBtn:"Protokoll", retry:"Erneut versuchen",
+    allok:"Alles ist bereits geladen und heil — man kann fortfahren",
+    launch:"Programm startet…",
+    launchsub:"Das Programm fährt hoch, das dauert einige Sekunden. Die Oberfläche öffnet sich von selbst, wenn alles bereit ist.",
+    launch_elapsed:"{t} s vergangen",
+    launch_fail:"Start fehlgeschlagen. Manuell öffnen:",
+    openCpu:"Im Standardmodus öffnen", getCpu:"Für den Standardmodus herunterladen",
+    modeRow:"Betriebsmodus", mAuto:"Auto", mStd:"Leistung", mCpu:"Standard",
+    modeNoteStd:"Die App merkt sich Stimmen und erkennt die Sprache des Kunden automatisch.",
+    modeNoteCpu:"Zwei Mikrofone sind nötig. Wählen Sie die Kundensprache manuell. Stimmen werden nicht gespeichert.",
+    modeDet:"automatisch erkannt", cpuNot:"im CPU-Modus nicht benötigt",
+    lowRam:"Weniger als 8 GB RAM: Das Programm läuft langsamer"
+
+  },
+  it:{
+  sourceTitle:"Origine dei modelli", sourceAllow:"Con «{btn}» autorizzi il download dai siti indicati.", sourceBy:"File preparati da",
+  step:"Passaggio {i} di {n}",
+  core:"Componenti di base", licenses:"Licenze dei componenti", suggested:"Consigliato",
+  repair:"Da ripristinare", setupTools:"Strumenti di installazione", languageId:"Rilevamento della lingua",
+  speakers:"Distinzione dei parlanti", voices:"Memoria vocale", speechActivity:"Rilevamento del parlato",
+  cpuModel:"Questo modello è necessario in modalità CPU.", extraModels:"Download facoltativi", chooseModel:"Scegli almeno un modello di traduzione.",
+  closed:"App chiusa", chooseFiles:"Cambia selezione", retryHelp:"Controlla la connessione e lo spazio libero su disco, poi riprova.",
+  checking:"Verifica dei file…", preparing:"Preparazione…", installing:"Installazione dei componenti…",
+  stopping:"Interruzione del download…", reconnecting:"Nuovo tentativo…", waiting:"In attesa dei dati…",
+  noReply:"L’app non risponde. Riprova tra qualche secondo.", checkFiles:"Mancano alcuni file. Controlla la selezione e scaricali.", launchFailed:"Impossibile avviare l’app",
+  restartHelp:"Chiudi e riapri l’app. Se succede di nuovo, consulta i dettagli qui sotto.", details:"Dettagli errore", uiLang:"Lingua dell’app",
+    q:"Prepara la traduzione",
+    qsub:"Scarica i componenti mancanti. Dopo l’installazione potrai tradurre offline.",
+    g_libs:"Librerie dell’app", g_runtime:"Componenti di avvio", g_asr:"Riconoscimento vocale",
+    g_service:"Elaborazione audio", g_mt:"Modelli di traduzione",
+    dl:"Scarica", close:"Chiudi", cont:"Continua", stop:"Ferma",
+    running:"Download…", ready:"Tutto pronto",
+    failed:"Installazione non completata",
+    need:"Da scaricare", total:"Totale", free:"Spazio libero sul disco",
+    already:"già scaricato", missing:"non scaricato", damaged:"danneggiato, si riscarica",
+    skip:"non serve su questo PC", mirrors:"sorgenti: {n}", speed:"{v} MB/s", eta:"~{t} rimanenti",
+    eta_none:"tempo rimanente —", must:"obbligatorio",
+    mt_hint:"Abbiamo scelto un modello per questo computer. Per iniziare ne basta uno.",
+    nvidia:"GPU NVIDIA rilevata", amd:"Nessuna GPU NVIDIA — file CUDA saltati",
+    vc:"Verrà installato anche l'ambiente Visual C++",
+    offline:"Serve una connessione internet per scaricare",
+    lowfree:"Spazio libero sul disco insufficiente",
+    logBtn:"registro", retry:"Riprova",
+    allok:"Tutto è già scaricato e integro — puoi continuare",
+    launch:"Avvio del programma…",
+    launchsub:"Il programma sta partendo, servono alcuni secondi. L'interfaccia si apre da sola quando tutto è pronto.",
+    launch_elapsed:"{t} s trascorsi",
+    launch_fail:"Avvio non riuscito. Apri manualmente:",
+    openCpu:"Apri in modalità standard", getCpu:"Scarica per la modalità standard",
+    modeRow:"Modalità di funzionamento", mAuto:"Auto", mStd:"Prestazioni", mCpu:"Standard",
+    modeNoteStd:"L’app memorizza le voci e rileva automaticamente la lingua del cliente.",
+    modeNoteCpu:"Servono due microfoni. Seleziona a mano la lingua del cliente. Le voci non vengono memorizzate.",
+    modeDet:"rilevato automaticamente", cpuNot:"non necessario in modalità CPU",
+    lowRam:"Meno di 8 GB di RAM: il programma sarà più lento"
+
+  },
+  pt:{
+  sourceTitle:"Origem dos modelos", sourceAllow:"Ao clicar em “{btn}”, você permite o download dos sites indicados.", sourceBy:"Arquivos preparados por",
+  step:"Etapa {i} de {n}",
+  core:"Componentes básicos", licenses:"Licenças dos componentes", suggested:"Recomendado",
+  repair:"Requer reparo", setupTools:"Ferramentas de instalação", languageId:"Detecção de idioma",
+  speakers:"Identificação de falantes", voices:"Memória de voz", speechActivity:"Detecção de fala",
+  cpuModel:"Este modelo é necessário no modo CPU.", extraModels:"Downloads opcionais", chooseModel:"Escolha pelo menos um modelo de tradução.",
+  closed:"Aplicativo fechado", chooseFiles:"Alterar seleção", retryHelp:"Verifique a conexão e o espaço livre em disco e tente novamente.",
+  checking:"Verificando arquivos…", preparing:"Preparando…", installing:"Instalando componentes…",
+  stopping:"Interrompendo download…", reconnecting:"Tentando novamente…", waiting:"Aguardando dados…",
+  noReply:"O aplicativo não está respondendo. Tente de novo em alguns segundos.", checkFiles:"Faltam arquivos. Confira a seleção e baixe os arquivos.", launchFailed:"Não foi possível iniciar o aplicativo",
+  restartHelp:"Feche e abra o aplicativo novamente. Se o erro se repetir, consulte os detalhes.", details:"Detalhes do erro", uiLang:"Idioma do app",
+    q:"Preparar a tradução",
+    qsub:"Baixe os componentes que faltam. Depois da instalação, você poderá traduzir sem internet.",
+    g_libs:"Bibliotecas do app", g_runtime:"Componentes de execução", g_asr:"Reconhecimento de fala",
+    g_service:"Processamento de áudio", g_mt:"Modelos de tradução",
+    dl:"Baixar", close:"Fechar", cont:"Continuar", stop:"Parar",
+    running:"Baixando…", ready:"Tudo pronto",
+    failed:"Não foi possível concluir a instalação",
+    need:"Para baixar", total:"Total", free:"Espaço livre no disco",
+    already:"já baixado", missing:"não baixado", damaged:"danificado, será baixado de novo",
+    skip:"não é necessário neste PC", mirrors:"fontes: {n}", speed:"{v} MB/s", eta:"~{t} restantes",
+    eta_none:"tempo restante —", must:"obrigatório",
+    mt_hint:"Já selecionamos um modelo para este computador. Um basta para começar.",
+    nvidia:"GPU NVIDIA detectada", amd:"Sem GPU NVIDIA — arquivos CUDA ignorados",
+    vc:"O ambiente Visual C++ também será instalado",
+    offline:"É preciso internet para baixar",
+    lowfree:"Espaço livre no disco insuficiente",
+    logBtn:"registro", retry:"Tentar novamente",
+    allok:"Tudo já está baixado e íntegro — você pode continuar",
+    launch:"Iniciando o programa…",
+    launchsub:"O programa está subindo, leva alguns segundos. A interface abre sozinha quando estiver pronta.",
+    launch_elapsed:"{t} s decorridos",
+    launch_fail:"Não conseguiu iniciar. Abra manualmente:",
+    openCpu:"Abrir no modo normal", getCpu:"Baixar para o modo normal",
+    modeRow:"Modo de operação", mAuto:"Auto", mStd:"Desempenho", mCpu:"Normal",
+    modeNoteStd:"O aplicativo memoriza vozes e detecta automaticamente o idioma do cliente.",
+    modeNoteCpu:"São necessários dois microfones. Selecione o idioma do cliente manualmente. As vozes não são memorizadas.",
+    modeDet:"detectado automaticamente", cpuNot:"não necessário no modo CPU",
+    lowRam:"Menos de 8 GB de RAM: o programa ficará mais lento"
+
+  },
+  nl:{
+  sourceTitle:"Modelbronnen", sourceAllow:"Met ‘{btn}’ geef je toestemming om van de vermelde sites te downloaden.", sourceBy:"Bestanden gemaakt door",
+  step:"Stap {i} van {n}",
+  core:"Basisonderdelen", licenses:"Licenties van onderdelen", suggested:"Aanbevolen",
+  repair:"Herstel nodig", setupTools:"Installatiehulpmiddelen", languageId:"Taalherkenning",
+  speakers:"Sprekers onderscheiden", voices:"Stemherkenning", speechActivity:"Spraakdetectie",
+  cpuModel:"De CPU-modus vereist dit model.", extraModels:"Optionele downloads", chooseModel:"Kies minstens één vertaalmodel.",
+  closed:"App gesloten", chooseFiles:"Keuze wijzigen", retryHelp:"Controleer uw verbinding en vrije schijfruimte en probeer het opnieuw.",
+  checking:"Bestanden controleren…", preparing:"Voorbereiden…", installing:"Onderdelen installeren…",
+  stopping:"Download stoppen…", reconnecting:"Opnieuw proberen…", waiting:"Wachten op gegevens…",
+  noReply:"De app reageert niet. Probeer het over enkele seconden opnieuw.", checkFiles:"Er ontbreken bestanden. Controleer uw keuze en download ze.", launchFailed:"De app kon niet starten",
+  restartHelp:"Sluit en heropen de app. Bekijk onderstaande details als het probleem terugkomt.", details:"Foutdetails", uiLang:"Taal van de app",
+    q:"Vertalen instellen",
+    qsub:"Download de ontbrekende onderdelen. Daarna kunt u offline vertalen.",
+    g_libs:"Programmabibliotheken", g_runtime:"Uitvoeringsonderdelen", g_asr:"Spraakherkenning",
+    g_service:"Audioverwerking", g_mt:"Vertaalmodellen",
+    dl:"Downloaden", close:"Sluiten", cont:"Doorgaan", stop:"Stop",
+    running:"Bezig met download…", ready:"Klaar om te starten",
+    failed:"Installatie niet voltooid",
+    need:"Te downloaden", total:"Totaal", free:"Vrije schijfruimte",
+    already:"al gedownload", missing:"niet gedownload", damaged:"beschadigd, wordt opnieuw gehaald",
+    skip:"niet nodig op deze pc", mirrors:"bronnen: {n}", speed:"{v} MB/s", eta:"nog ~{t}",
+    eta_none:"resttijd —", must:"verplicht",
+    mt_hint:"Er is een geschikt model geselecteerd. Eén model is genoeg om te beginnen.",
+    nvidia:"NVIDIA-grafische kaart gevonden", amd:"Geen NVIDIA-kaart — CUDA-bestanden overgeslagen",
+    vc:"De Visual C++-omgeving wordt ook geïnstalleerd",
+    offline:"Internetverbinding nodig om te downloaden",
+    lowfree:"Te weinig vrije schijfruimte",
+    logBtn:"logboek", retry:"Opnieuw proberen",
+    allok:"Alles is al gedownload en heel — u kunt doorgaan",
+    launch:"Programma start…",
+    launchsub:"Het programma komt omhoog, dat duurt enkele seconden. De interface opent zich automatisch wanneer alles klaar is.",
+    launch_elapsed:"{t} s verstreken",
+    launch_fail:"Starten mislukt. Open handmatig:",
+    openCpu:"Openen in standaardmodus", getCpu:"Downloaden voor standaardmodus",
+    modeRow:"Werkingsmodus", mAuto:"Auto", mStd:"Prestatie", mCpu:"Standaard",
+    modeNoteStd:"De app onthoudt stemmen en herkent automatisch de taal van de klant.",
+    modeNoteCpu:"Gebruik twee microfoons en kies de taal van de klant handmatig. Stemmen worden niet onthouden.",
+    modeDet:"automatisch gedetecteerd", cpuNot:"niet nodig in CPU-modus",
+    lowRam:"Minder dan 8 GB RAM: het programma werkt langzamer"
+
+  },
+  pl:{
+  sourceTitle:"Źródła modeli", sourceAllow:"Klikając „{btn}”, zezwalasz na pobieranie z wymienionych stron.", sourceBy:"Pliki przygotowane przez",
+  step:"Krok {i} z {n}",
+  core:"Podstawowe składniki", licenses:"Licencje składników", suggested:"Zalecane",
+  repair:"Wymaga naprawy", setupTools:"Narzędzia instalacji", languageId:"Wykrywanie języka",
+  speakers:"Rozróżnianie rozmówców", voices:"Zapamiętywanie głosu", speechActivity:"Wykrywanie mowy",
+  cpuModel:"Ten model jest wymagany w trybie CPU.", extraModels:"Opcjonalne składniki", chooseModel:"Wybierz co najmniej jeden model tłumaczeniowy.",
+  closed:"Aplikacja zamknięta", chooseFiles:"Zmień wybór", retryHelp:"Sprawdź internet i wolne miejsce na dysku, a potem spróbuj ponownie.",
+  checking:"Sprawdzanie plików…", preparing:"Przygotowywanie…", installing:"Instalowanie składników…",
+  stopping:"Zatrzymywanie pobierania…", reconnecting:"Ponowna próba…", waiting:"Oczekiwanie na dane…",
+  noReply:"Aplikacja nie odpowiada. Spróbuj ponownie za kilka sekund.", checkFiles:"Brakuje plików. Sprawdź wybór i pobierz je.", launchFailed:"Nie udało się uruchomić aplikacji",
+  restartHelp:"Zamknij i ponownie otwórz aplikację. Jeśli błąd się powtórzy, sprawdź szczegóły poniżej.", details:"Szczegóły błędu", uiLang:"Język aplikacji",
+    q:"Przygotuj tłumaczenie",
+    qsub:"Pobierz brakujące składniki. Po instalacji możesz tłumaczyć bez internetu.",
+    g_libs:"Biblioteki aplikacji", g_runtime:"Środowisko uruchomieniowe", g_asr:"Rozpoznawanie mowy",
+    g_service:"Przetwarzanie dźwięku", g_mt:"Modele tłumaczeniowe",
+    dl:"Pobierz", close:"Zamknij", cont:"Dalej", stop:"Zatrzymaj",
+    running:"Pobieranie…", ready:"Gotowe do uruchomienia",
+    failed:"Nie udało się dokończyć instalacji",
+    need:"Do pobrania", total:"Razem", free:"Wolne miejsce na dysku",
+    already:"już pobrane", missing:"nie pobrane", damaged:"uszkodzone, pobrane ponownie",
+    skip:"niepotrzebne na tym komputerze", mirrors:"źródła: {n}", speed:"{v} MB/s", eta:"pozostało ~{t}",
+    eta_none:"pozostało —", must:"wymagane",
+    mt_hint:"Wybraliśmy model do tego komputera. Na początek wystarczy jeden.",
+    nvidia:"Wykryto kartę NVIDIA", amd:"Brak karty NVIDIA — pliki CUDA pominięte",
+    vc:"Zostanie też zainstalowane środowisko Visual C++",
+    offline:"Do pobierania potrzebny jest internet",
+    lowfree:"Za mało wolnego miejsca na dysku",
+    logBtn:"dziennik", retry:"Spróbuj ponownie",
+    allok:"Wszystko jest już pobrane i całe — można kontynuować",
+    launch:"Uruchamiam program…",
+    launchsub:"Program wstaje, to kilka sekund. Interfejs otworzy się sam, gdy wszystko będzie gotowe.",
+    launch_elapsed:"upłynęło {t} s",
+    launch_fail:"Uruchomienie nie wyszło. Otwórz ręcznie:",
+    openCpu:"Otwórz w trybie zwykłym", getCpu:"Pobierz do trybu zwykłego",
+    modeRow:"Tryb pracy", mAuto:"Auto", mStd:"Wydajny", mCpu:"Zwykły",
+    modeNoteStd:"Aplikacja zapamiętuje głosy i automatycznie wykrywa język klienta.",
+    modeNoteCpu:"Potrzebne są dwa mikrofony. Wybierz język klienta ręcznie. Głosy nie są zapamiętywane.",
+    modeDet:"wykryto automatycznie", cpuNot:"niepotrzebne w trybie CPU",
+    lowRam:"Mniej niż 8 GB RAM: program będzie działał wolniej"
+
+  },
+  cs:{
+  sourceTitle:"Zdroje modelů", sourceAllow:"Tlačítkem „{btn}“ povolíte stahování z uvedených webů.", sourceBy:"Soubory připravil",
+  step:"Krok {i} z {n}",
+  core:"Základní součásti", licenses:"Licence součástí", suggested:"Doporučeno",
+  repair:"Nutná oprava", setupTools:"Instalační nástroje", languageId:"Rozpoznání jazyka",
+  speakers:"Rozlišení mluvčích", voices:"Zapamatování hlasu", speechActivity:"Detekce řeči",
+  cpuModel:"Tento model je nutný pro režim CPU.", extraModels:"Volitelné součásti", chooseModel:"Vyberte alespoň jeden překladový model.",
+  closed:"Aplikace byla ukončena", chooseFiles:"Změnit výběr", retryHelp:"Zkontrolujte připojení a volné místo na disku a zkuste to znovu.",
+  checking:"Kontrola souborů…", preparing:"Příprava…", installing:"Instalace součástí…",
+  stopping:"Zastavování stahování…", reconnecting:"Další pokus…", waiting:"Čekání na data…",
+  noReply:"Aplikace neodpovídá. Za pár sekund to zkuste znovu.", checkFiles:"Chybí soubory. Zkontrolujte výběr a stáhněte je.", launchFailed:"Aplikaci se nepodařilo spustit",
+  restartHelp:"Zavřete a znovu otevřete aplikaci. Pokud se chyba opakuje, zkontrolujte podrobnosti níže.", details:"Podrobnosti chyby", uiLang:"Jazyk aplikace",
+    q:"Příprava překladu",
+    qsub:"Stáhněte chybějící součásti. Pak můžete překládat i bez internetu.",
+    g_libs:"Knihovny aplikace", g_runtime:"Běhové prostředí", g_asr:"Rozpoznávání řeči",
+    g_service:"Zpracování zvuku", g_mt:"Překladové modely",
+    dl:"Stáhnout", close:"Zavřít", cont:"Pokračovat", stop:"Zastavit",
+    running:"Stahování…", ready:"Připraveno ke spuštění",
+    failed:"Instalaci se nepodařilo dokončit",
+    need:"Ke stažení", total:"Celkem", free:"Volné místo na disku",
+    already:"již staženo", missing:"nestaženo", damaged:"poškozeno, stáhne se znovu",
+    skip:"na tomto PC není potřeba", mirrors:"zdroje: {n}", speed:"{v} MB/s", eta:"zbývá ~{t}",
+    eta_none:"zbývá —", must:"povinné",
+    mt_hint:"Vhodný model je už vybraný. Pro začátek stačí jeden.",
+    nvidia:"Nalezena grafická karta NVIDIA", amd:"Žádná karta NVIDIA — soubory CUDA se přeskakují",
+    vc:"Nainstaluje se také prostředí Visual C++",
+    offline:"Pro stahování je potřeba internet",
+    lowfree:"Na disku je málo volného místa",
+    logBtn:"záznam", retry:"Zkusit znovu",
+    allok:"Vše je už staženo a v pořádku — můžete pokračovat",
+    launch:"Spouštím program…",
+    launchsub:"Program nabíhá, trvá to několik sekund. Rozhraní se otevře samo, až bude vše připraveno.",
+    launch_elapsed:"uplynulo {t} s",
+    launch_fail:"Spuštění se nepovedlo. Otevřete ručně:",
+    openCpu:"Otevřít v obvyklém režimu", getCpu:"Stáhnout pro obvyklý režim",
+    modeRow:"Režim provozu", mAuto:"Auto", mStd:"Výkonný", mCpu:"Obvyklý",
+    modeNoteStd:"Aplikace si pamatuje hlasy a automaticky rozpozná jazyk zákazníka.",
+    modeNoteCpu:"Potřebujete dva mikrofony. Jazyk zákazníka vyberte ručně. Hlasy se neukládají.",
+    modeDet:"zjištěno automaticky", cpuNot:"v režimu CPU není potřeba",
+    lowRam:"Méně než 8 GB RAM: program bude pomalejší"
+
+  },
+  tr:{
+  sourceTitle:"Model kaynakları", sourceAllow:"“{btn}” ile listelenen sitelerden indirmeye izin verirsiniz.", sourceBy:"Dosyaları hazırlayan",
+  step:"Adım {i} / {n}",
+  core:"Temel bileşenler", licenses:"Bileşen lisansları", suggested:"Önerilen",
+  repair:"Onarım gerekli", setupTools:"Kurulum araçları", languageId:"Dil algılama",
+  speakers:"Konuşmacı ayrımı", voices:"Ses tanıma", speechActivity:"Konuşma algılama",
+  cpuModel:"İşlemci modu için bu model gerekir.", extraModels:"İsteğe bağlı indirmeler", chooseModel:"En az bir çeviri modeli seçin.",
+  closed:"Uygulama kapatıldı", chooseFiles:"Seçimi değiştir", retryHelp:"İnterneti ve boş disk alanını kontrol edip yeniden deneyin.",
+  checking:"Dosyalar kontrol ediliyor…", preparing:"Hazırlanıyor…", installing:"Bileşenler kuruluyor…",
+  stopping:"İndirme durduruluyor…", reconnecting:"Yeniden deneniyor…", waiting:"Veri bekleniyor…",
+  noReply:"Uygulama yanıt vermiyor. Birkaç saniye sonra yeniden deneyin.", checkFiles:"Bazı dosyalar eksik. Seçimi kontrol edip indirin.", launchFailed:"Uygulama başlatılamadı",
+  restartHelp:"Uygulamayı kapatıp yeniden açın. Sorun sürerse aşağıdaki ayrıntılara bakın.", details:"Hata ayrıntıları", uiLang:"Uygulama dili",
+    q:"Çeviriyi ayarlayın",
+    qsub:"Eksik bileşenleri indirin. Kurulumdan sonra çevrimdışı çeviri yapabilirsiniz.",
+    g_libs:"Uygulama kitaplıkları", g_runtime:"Çalışma bileşenleri", g_asr:"Konuşma tanıma",
+    g_service:"Ses işleme", g_mt:"Çeviri modelleri",
+    dl:"İndir", close:"Kapat", cont:"Devam et", stop:"Durdur",
+    running:"İndiriliyor…", ready:"Başlamaya hazır",
+    failed:"Kurulum tamamlanamadı",
+    need:"İndirilecek", total:"Toplam", free:"Boş disk alanı",
+    already:"zaten indirildi", missing:"indirilmedi", damaged:"bozuk, yeniden indirilecek",
+    skip:"bu bilgisayarda gerekmez", mirrors:"kaynak: {n}", speed:"{v} MB/s", eta:"~{t} kaldı",
+    eta_none:"kalan süre —", must:"zorunlu",
+    mt_hint:"Bilgisayarınıza uygun bir model seçtik. Başlamak için bir tane yeterli.",
+    nvidia:"NVIDIA ekran kartı bulundu", amd:"NVIDIA kart yok — CUDA dosyaları atlanıyor",
+    vc:"Visual C++ çalışma ortamı da yüklenecek",
+    offline:"İndirmek için internet bağlantısı gerekiyor",
+    lowfree:"Diskte yeterli boş alan yok",
+    logBtn:"günlük", retry:"Yeniden dene",
+    allok:"Her şey zaten indirilmiş ve sağlam — devam edebilirsiniz",
+    launch:"Program başlatılıyor…",
+    launchsub:"Program açılıyor, birkaç saniye sürer. Her şey hazır olduğunda arayüz kendiliğinden açılır.",
+    launch_elapsed:"{t} s geçti",
+    launch_fail:"Başlatılamadı. Elle açın:",
+    openCpu:"Standart modda aç", getCpu:"Standart mod için indir",
+    modeRow:"Calisma modu", mAuto:"Otomatik", mStd:"Performans", mCpu:"Standart",
+    modeNoteStd:"Uygulama sesleri hatırlar ve müşterinin dilini otomatik olarak algılar.",
+    modeNoteCpu:"İki mikrofon gerekir. Müşterinin dilini elle seçin. Sesler hatırlanmaz.",
+    modeDet:"otomatik olarak algilandi", cpuNot:"CPU modunda gerekli degil",
+    lowRam:"8 GB altindaki RAM: program daha yavas calisir"
+
+  },
+  vi:{
+  sourceTitle:"Nguồn mô hình", sourceAllow:"Nhấn “{btn}” để cho phép tải từ các trang đã nêu.", sourceBy:"Đơn vị chuẩn bị tệp",
+  step:"Bước {i} / {n}",
+  core:"Thành phần chính", licenses:"Giấy phép thành phần", suggested:"Đề xuất",
+  repair:"Cần khôi phục", setupTools:"Công cụ cài đặt", languageId:"Phát hiện ngôn ngữ",
+  speakers:"Phân biệt người nói", voices:"Ghi nhớ giọng nói", speechActivity:"Phát hiện tiếng nói",
+  cpuModel:"Chế độ CPU cần mô hình này.", extraModels:"Tải xuống tùy chọn", chooseModel:"Chọn ít nhất một mô hình dịch.",
+  closed:"Đã đóng ứng dụng", chooseFiles:"Chọn lại", retryHelp:"Kiểm tra kết nối và dung lượng trống rồi thử lại.",
+  checking:"Đang kiểm tra tệp…", preparing:"Đang chuẩn bị…", installing:"Đang cài đặt…",
+  stopping:"Đang dừng tải…", reconnecting:"Đang thử lại…", waiting:"Đang chờ dữ liệu…",
+  noReply:"Ứng dụng chưa phản hồi. Hãy thử lại sau vài giây.", checkFiles:"Còn thiếu tệp. Kiểm tra lựa chọn và tải xuống.", launchFailed:"Không thể mở ứng dụng",
+  restartHelp:"Đóng rồi mở lại ứng dụng. Nếu lỗi lặp lại, xem chi tiết bên dưới.", details:"Chi tiết lỗi", uiLang:"Ngôn ngữ ứng dụng",
+    q:"Chuẩn bị dịch",
+    qsub:"Tải các thành phần còn thiếu. Sau khi cài đặt, bạn có thể dịch ngoại tuyến.",
+    g_libs:"Thư viện ứng dụng", g_runtime:"Thành phần khởi chạy", g_asr:"Nhận dạng giọng nói",
+    g_service:"Xử lý âm thanh", g_mt:"Mô hình dịch",
+    dl:"Tải xuống", close:"Đóng", cont:"Tiếp tục", stop:"Dừng",
+    running:"Đang tải…", ready:"Sẵn sàng khởi chạy",
+    failed:"Không thể hoàn tất cài đặt",
+    need:"Cần tải", total:"Tổng", free:"Dung lượng đĩa trống",
+    already:"đã tải", missing:"chưa tải", damaged:"hỏng, sẽ tải lại",
+    skip:"không cần trên máy này", mirrors:"nguồn: {n}", speed:"{v} MB/giây", eta:"còn ~{t}",
+    eta_none:"còn lại —", must:"bắt buộc",
+    mt_hint:"Đã chọn sẵn mô hình phù hợp với máy này. Chỉ cần một mô hình để bắt đầu.",
+    nvidia:"Đã tìm thấy card NVIDIA", amd:"Không có card NVIDIA — bỏ qua tệp CUDA",
+    vc:"Cũng sẽ cài môi trường Visual C++",
+    offline:"Cần kết nối internet để tải",
+    lowfree:"Không đủ dung lượng đĩa trống",
+    logBtn:"nhật ký", retry:"Thử lại",
+    allok:"Mọi thứ đã tải đủ và nguyên vẹn — bạn có thể tiếp tục",
+    launch:"Đang khởi động…",
+    launchsub:"Chương trình đang bật, mất vài giây. Giao diện sẽ tự mở khi mọi thứ sẵn sàng.",
+    launch_elapsed:"đã trôi qua {t} giây",
+    launch_fail:"Không khởi động được. Hãy tự mở:",
+    openCpu:"Mở ở chế độ tiêu chuẩn", getCpu:"Tải cho chế độ tiêu chuẩn",
+    modeRow:"Chế độ hoạt động", mAuto:"Tự động", mStd:"Hiệu suất", mCpu:"Tiêu chuẩn",
+    modeNoteStd:"Ứng dụng ghi nhớ giọng nói và tự động nhận biết ngôn ngữ của khách.",
+    modeNoteCpu:"Cần hai micrô. Chọn ngôn ngữ của khách theo cách thủ công. Không ghi nhớ giọng nói.",
+    modeDet:"được phát hiện tự động", cpuNot:"không cần trong chế độ CPU",
+    lowRam:"Dưới 8 GB RAM: chương trình sẽ chạy chậm hơn"
+
+  },
+  th:{
+  sourceTitle:"แหล่งที่มาของโมเดล", sourceAllow:"กด “{btn}” เพื่ออนุญาตให้ดาวน์โหลดจากเว็บไซต์ที่ระบุ", sourceBy:"ผู้จัดเตรียมไฟล์",
+  step:"ขั้นตอนที่ {i} จาก {n}",
+  core:"ส่วนประกอบหลัก", licenses:"ใบอนุญาตส่วนประกอบ", suggested:"แนะนำ",
+  repair:"ต้องซ่อมแซม", setupTools:"เครื่องมือติดตั้ง", languageId:"ตรวจหาภาษา",
+  speakers:"แยกผู้พูด", voices:"จดจำเสียง", speechActivity:"ตรวจจับเสียงพูด",
+  cpuModel:"โหมด CPU ต้องใช้โมเดลนี้", extraModels:"รายการดาวน์โหลดเพิ่มเติม", chooseModel:"เลือกโมเดลแปลภาษาอย่างน้อยหนึ่งโมเดล",
+  closed:"ปิดแอปแล้ว", chooseFiles:"เปลี่ยนตัวเลือก", retryHelp:"ตรวจสอบอินเทอร์เน็ตและพื้นที่ว่างบนดิสก์แล้วลองอีกครั้ง",
+  checking:"กำลังตรวจสอบไฟล์…", preparing:"กำลังเตรียม…", installing:"กำลังติดตั้ง…",
+  stopping:"กำลังหยุดดาวน์โหลด…", reconnecting:"กำลังลองอีกครั้ง…", waiting:"กำลังรอข้อมูล…",
+  noReply:"แอปไม่ตอบสนอง ลองใหม่อีกครั้งในอีกสักครู่", checkFiles:"ยังขาดไฟล์ โปรดตรวจสอบรายการแล้วดาวน์โหลด", launchFailed:"เปิดแอปไม่สำเร็จ",
+  restartHelp:"ปิดแล้วเปิดแอปอีกครั้ง หากยังเกิดข้อผิดพลาดให้ดูรายละเอียดด้านล่าง", details:"รายละเอียดข้อผิดพลาด", uiLang:"ภาษาของแอป",
+    q:"เตรียมพร้อมแปลภาษา",
+    qsub:"ดาวน์โหลดส่วนประกอบที่ยังขาด เมื่อติดตั้งเสร็จแล้วจะแปลได้โดยไม่ต้องใช้อินเทอร์เน็ต",
+    g_libs:"ไลบรารีของแอป", g_runtime:"ส่วนประกอบสำหรับเริ่มแอป", g_asr:"การรู้จำเสียงพูด",
+    g_service:"การประมวลผลเสียง", g_mt:"โมเดลแปลภาษา",
+    dl:"ดาวน์โหลด", close:"ปิด", cont:"ดำเนินการต่อ", stop:"หยุด",
+    running:"กำลังดาวน์โหลด…", ready:"พร้อมเริ่มใช้งาน",
+    failed:"ติดตั้งไม่สำเร็จ",
+    need:"ต้องดาวน์โหลด", total:"ทั้งหมด", free:"พื้นที่ว่างในดิสก์",
+    already:"ดาวน์โหลดแล้ว", missing:"ยังไม่ดาวน์โหลด", damaged:"เสียหาย จะดาวน์โหลดใหม่",
+    skip:"ไม่จำเป็นบนเครื่องนี้", mirrors:"แหล่ง {n}", speed:"{v} MB/วินาที", eta:"เหลือ ~{t}",
+    eta_none:"เวลาเหลือ —", must:"จำเป็น",
+    mt_hint:"เลือกโมเดลที่เหมาะกับเครื่องนี้ไว้แล้ว เริ่มต้นใช้เพียงโมเดลเดียวก็พอ",
+    nvidia:"พบการ์ดจอ NVIDIA", amd:"ไม่มีการ์ด NVIDIA — ข้ามไฟล์ CUDA",
+    vc:"จะติดตั้งสภาพแวดล้อม Visual C++ ด้วย",
+    offline:"ต้องเชื่อมต่ออินเทอร์เน็ตเพื่อดาวน์โหลด",
+    lowfree:"พื้นที่ว่างในดิสก์ไม่พอ",
+    logBtn:"บันทึก", retry:"ลองอีกครั้ง",
+    allok:"ทุกอย่างดาวน์โหลดครบและเรียบร้อย — ดำเนินต่อได้",
+    launch:"กำลังเริ่มโปรแกรม…",
+    launchsub:"โปรแกรมกำลังเปิด ใช้เวลาไม่กี่วินาที อินเทอร์เฟซจะเปิดเองเมื่อทุกอย่างพร้อม",
+    launch_elapsed:"ผ่านไป {t} วินาที",
+    launch_fail:"เริ่มไม่สำเร็จ เปิดด้วยตนเอง:",
+    openCpu:"เปิดในโหมดมาตรฐาน", getCpu:"ดาวน์โหลดสำหรับโหมดมาตรฐาน",
+    modeRow:"โหมดการทำงาน", mAuto:"อัตโนมัติ", mStd:"ประสิทธิภาพ", mCpu:"มาตรฐาน",
+    modeNoteStd:"แอปจะจดจำเสียงและตรวจหาภาษาของลูกค้าโดยอัตโนมัติ",
+    modeNoteCpu:"ต้องใช้ไมโครโฟนสองตัว เลือกภาษาของลูกค้าเอง ระบบจะไม่จดจำเสียง",
+    modeDet:"ตรวจพบอัตโนมัติ", cpuNot:"ไม่จำเป็นในโหมด CPU",
+    lowRam:"RAM ต่ำกว่า 8 GB โปรแกรมจะทำงานช้าลง"
+
+  },
+  id:{
+  sourceTitle:"Sumber model", sourceAllow:"Dengan menekan “{btn}”, Anda mengizinkan pengunduhan dari situs yang tercantum.", sourceBy:"File disiapkan oleh",
+  step:"Langkah {i} dari {n}",
+  core:"Komponen utama", licenses:"Lisensi komponen", suggested:"Disarankan",
+  repair:"Perlu diperbaiki", setupTools:"Alat penginstalan", languageId:"Deteksi bahasa",
+  speakers:"Pembedaan pembicara", voices:"Pengenalan suara", speechActivity:"Deteksi ucapan",
+  cpuModel:"Mode CPU memerlukan model ini.", extraModels:"Unduhan opsional", chooseModel:"Pilih setidaknya satu model terjemahan.",
+  closed:"Aplikasi ditutup", chooseFiles:"Ubah pilihan", retryHelp:"Periksa koneksi dan ruang disk, lalu coba lagi.",
+  checking:"Memeriksa file…", preparing:"Menyiapkan…", installing:"Menginstal komponen…",
+  stopping:"Menghentikan unduhan…", reconnecting:"Mencoba lagi…", waiting:"Menunggu data…",
+  noReply:"Aplikasi tidak merespons. Coba lagi dalam beberapa detik.", checkFiles:"Masih ada file yang kurang. Periksa pilihan dan unduh file.", launchFailed:"Aplikasi gagal dimulai",
+  restartHelp:"Tutup lalu buka kembali aplikasi. Jika berulang, lihat detail di bawah.", details:"Detail kesalahan", uiLang:"Bahasa aplikasi",
+    q:"Siapkan penerjemahan",
+    qsub:"Unduh komponen yang belum tersedia. Setelah terpasang, Anda bisa menerjemahkan secara offline.",
+    g_libs:"Pustaka aplikasi", g_runtime:"Komponen untuk menjalankan aplikasi", g_asr:"Pengenalan ucapan",
+    g_service:"Pemrosesan audio", g_mt:"Model terjemahan",
+    dl:"Unduh", close:"Tutup", cont:"Lanjutkan", stop:"Hentikan",
+    running:"Mengunduh…", ready:"Siap digunakan",
+    failed:"Instalasi belum selesai",
+    need:"Akan diunduh", total:"Total", free:"Ruang disk kosong",
+    already:"sudah terunduh", missing:"belum terunduh", damaged:"rusak, akan diunduh ulang",
+    skip:"tidak perlu di PC ini", mirrors:"sumber: {n}", speed:"{v} MB/detik", eta:"tersisa ~{t}",
+    eta_none:"sisa waktu —", must:"wajib",
+    mt_hint:"Model yang sesuai sudah dipilih. Satu model cukup untuk memulai.",
+    nvidia:"Kartu grafis NVIDIA ditemukan", amd:"Tidak ada kartu NVIDIA — file CUDA dilewati",
+    vc:"Lingkungan Visual C++ juga akan dipasang",
+    offline:"Perlu koneksi internet untuk mengunduh",
+    lowfree:"Ruang disk kosong tidak cukup",
+    logBtn:"catatan", retry:"Coba lagi",
+    allok:"Semua sudah terunduh dan utuh — Anda bisa lanjut",
+    launch:"Menyiapkan program…",
+    launchsub:"Program sedang dibuka, butuh beberapa detik. Antarmuka terbuka sendiri saat semuanya siap.",
+    launch_elapsed:"{t} detik berlalu",
+    launch_fail:"Gagal memulai. Buka manual:",
+    openCpu:"Buka dalam mode standar", getCpu:"Unduh untuk mode standar",
+    modeRow:"Mode operasi", mAuto:"Auto", mStd:"Performa", mCpu:"Standar",
+    modeNoteStd:"Aplikasi mengingat suara dan mendeteksi bahasa pelanggan secara otomatis.",
+    modeNoteCpu:"Perlu dua mikrofon. Pilih bahasa pelanggan secara manual. Suara tidak diingat.",
+    modeDet:"terdeteksi otomatis", cpuNot:"tidak diperlukan dalam mode CPU",
+    lowRam:"RAM kurang dari 8 GB: program akan lebih lambat"
+
+  },
+  ms:{
+  sourceTitle:"Sumber model", sourceAllow:"Tekan “{btn}” untuk membenarkan muat turun daripada laman yang disenaraikan.", sourceBy:"Fail disediakan oleh",
+  step:"Langkah {i} daripada {n}",
+  core:"Komponen utama", licenses:"Lesen komponen", suggested:"Disyorkan",
+  repair:"Perlu dibaiki", setupTools:"Alat pemasangan", languageId:"Pengesanan bahasa",
+  speakers:"Pembezaan penutur", voices:"Pengecaman suara", speechActivity:"Pengesanan pertuturan",
+  cpuModel:"Mod CPU memerlukan model ini.", extraModels:"Muat turun pilihan", chooseModel:"Pilih sekurang-kurangnya satu model terjemahan.",
+  closed:"Aplikasi ditutup", chooseFiles:"Ubah pilihan", retryHelp:"Semak sambungan internet dan ruang cakera, kemudian cuba lagi.",
+  checking:"Menyemak fail…", preparing:"Menyediakan…", installing:"Memasang komponen…",
+  stopping:"Menghentikan muat turun…", reconnecting:"Mencuba lagi…", waiting:"Menunggu data…",
+  noReply:"Aplikasi tidak bertindak balas. Cuba lagi sebentar nanti.", checkFiles:"Masih ada fail yang diperlukan. Semak pilihan dan muat turun fail.", launchFailed:"Aplikasi tidak dapat dimulakan",
+  restartHelp:"Tutup dan buka semula aplikasi. Jika berulang, lihat butiran di bawah.", details:"Butiran ralat", uiLang:"Bahasa aplikasi",
+    q:"Sediakan terjemahan",
+    qsub:"Muat turun komponen yang belum tersedia. Selepas pemasangan, anda boleh menterjemah di luar talian.",
+    g_libs:"Pustaka aplikasi", g_runtime:"Komponen masa jalan", g_asr:"Pengecaman pertuturan",
+    g_service:"Pemprosesan audio", g_mt:"Model terjemahan",
+    dl:"Muat turun", close:"Tutup", cont:"Teruskan", stop:"Henti",
+    running:"Memuat turun…", ready:"Sedia untuk bermula",
+    failed:"Pemasangan tidak dapat diselesaikan",
+    need:"Akan dimuat turun", total:"Jumlah", free:"Ruang cakera kosong",
+    already:"sudah dimuat turun", missing:"belum dimuat turun", damaged:"rosak, akan dimuat turun semula",
+    skip:"tidak perlu pada PC ini", mirrors:"sumber: {n}", speed:"{v} MB/saat", eta:"baki ~{t}",
+    eta_none:"masa baki —", must:"wajib",
+    mt_hint:"Model yang sesuai telah dipilih. Satu model sudah cukup untuk bermula.",
+    nvidia:"Kad grafik NVIDIA dijumpai", amd:"Tiada kad NVIDIA — fail CUDA dilangkau",
+    vc:"Persekitaran Visual C++ juga akan dipasang",
+    offline:"Sambungan internet diperlukan untuk memuat turun",
+    lowfree:"Ruang cakera kosong tidak mencukupi",
+    logBtn:"log", retry:"Cuba lagi",
+    allok:"Semuanya sudah dimuat turun dan sempurna — anda boleh teruskan",
+    launch:"Memulakan program…",
+    launchsub:"Program sedang dibuka, mengambil beberapa saat. Antara muka terbuka sendiri apabila semuanya siap.",
+    launch_elapsed:"{t} saat berlalu",
+    launch_fail:"Tidak dapat dimulakan. Buka secara manual:",
+    openCpu:"Buka dalam mod standard", getCpu:"Muat turun untuk mod standard",
+    modeRow:"Mod operasi", mAuto:"Auto", mStd:"Prestasi", mCpu:"Standard",
+    modeNoteStd:"Aplikasi mengingati suara dan mengesan bahasa pelanggan secara automatik.",
+    modeNoteCpu:"Dua mikrofon diperlukan. Pilih bahasa pelanggan secara manual. Suara tidak diingati.",
+    modeDet:"dikesan secara automatik", cpuNot:"tidak perlu dalam mod CPU",
+    lowRam:"RAM kurang 8 GB: program akan lebih perlahan"
+
+  },
+  fil:{
+  sourceTitle:"Pinagmulan ng mga modelo", sourceAllow:"Pindutin ang “{btn}” para payagang mag-download mula sa mga site na nakalista.", sourceBy:"Naghanda ng mga file",
+  step:"Hakbang {i} sa {n}",
+  core:"Pangunahing bahagi", licenses:"Mga lisensya", suggested:"Inirerekomenda",
+  repair:"Kailangang ayusin", setupTools:"Mga tool sa pag-install", languageId:"Pagtukoy ng wika",
+  speakers:"Pagkilala sa nagsasalita", voices:"Pagkilala sa boses", speechActivity:"Pagtukoy ng pagsasalita",
+  cpuModel:"Kailangan ang modelong ito sa CPU mode.", extraModels:"Mga opsyonal na download", chooseModel:"Pumili ng kahit isang modelo ng pagsasalin.",
+  closed:"Naisara na ang app", chooseFiles:"Baguhin ang napili", retryHelp:"Tingnan ang koneksyon at espasyo sa disk, saka subukang muli.",
+  checking:"Sinusuri ang mga file…", preparing:"Naghahanda…", installing:"Ini-install ang mga bahagi…",
+  stopping:"Inihihinto ang pag-download…", reconnecting:"Sinusubukan muli…", waiting:"Naghihintay ng data…",
+  noReply:"Hindi tumutugon ang app. Subukang muli pagkaraan ng ilang segundo.", checkFiles:"May kulang na file. Suriin ang napili at i-download ang mga ito.", launchFailed:"Hindi mabuksan ang app",
+  restartHelp:"Isara at buksan ulit ang app. Kung maulit ito, tingnan ang detalye sa ibaba.", details:"Mga detalye ng error", uiLang:"Wika ng app",
+    q:"Ihanda ang pagsasalin",
+    qsub:"I-download ang mga kulang na bahagi. Pagkatapos nito, puwede nang magsalin kahit walang internet.",
+    g_libs:"Mga library ng app", g_runtime:"Mga bahagi sa pagpapatakbo", g_asr:"Pagkilala sa pananalita",
+    g_service:"Pagproseso ng audio", g_mt:"Mga modelo ng pagsasalin",
+    dl:"I-download", close:"Isara", cont:"Magpatuloy", stop:"ITIGIL",
+    running:"Nagda-download…", ready:"Handa nang magsimula",
+    failed:"Hindi natapos ang pag-install",
+    need:"I-download", total:"Kabuuan", free:"Libang espasyo sa disk",
+    already:"na-download na", missing:"hindi pa na-download", damaged:"sira, i-download muli",
+    skip:"hindi kailangan sa PC na ito", mirrors:"pinagkuhanan: {n}", speed:"{v} MB/seg", eta:"~{t} na lang",
+    eta_none:"natitira —", must:"kinakailangan",
+    mt_hint:"Napili na ang angkop na modelo para sa computer na ito. Isa lang ang kailangan para makapagsimula.",
+    nvidia:"Nakta ang NVIDIA graphics card", amd:"Walang NVIDIA card — pinapalampas ang CUDA files",
+    vc:"I-install din ang Visual C++ runtime",
+    offline:"Kailangan ng internet connection para mag-download",
+    lowfree:"Hindi sapat ang libang espasyo sa disk",
+    logBtn:"talaan", retry:"Subukan muli",
+    allok:"Nai-download na lahat at buo — puwede ka nang magpatuloy",
+    launch:"Sinisimulan ang programa…",
+    launchsub:"Binubuksan ang programa, ilang segundo lang. Magbukas sendiri ang interface kapag handa na.",
+    launch_elapsed:"{t} segundo nakalipas",
+    launch_fail:"Hindi makabukas. Buksan mano-mano:",
+    openCpu:"Buksan sa karaniwang mode", getCpu:"I-download para sa karaniwang mode",
+    modeRow:"Mode ng operasyon", mAuto:"Auto", mStd:"Pagganap", mCpu:"Karaniwan",
+    modeNoteStd:"Natatandaan ng app ang mga boses at awtomatikong natutukoy ang wika ng customer.",
+    modeNoteCpu:"Kailangan ng dalawang mikropono. Piliin nang manu-mano ang wika ng customer. Hindi tatandaan ang mga boses.",
+    modeDet:"awtomatikong napansin", cpuNot:"hindi kailangan sa CPU mode",
+    lowRam:"Kulang sa 8 GB na RAM: mas bagal ang programa"
+
+  },
+  hi:{
+  sourceTitle:"मॉडल के स्रोत", sourceAllow:"“{btn}” दबाने पर आप इन वेबसाइटों से डाउनलोड की अनुमति देते हैं।", sourceBy:"फ़ाइलें तैयार करने वाला",
+  step:"चरण {i} / {n}",
+  core:"मुख्य घटक", licenses:"घटकों के लाइसेंस", suggested:"सुझाया गया",
+  repair:"बहाली ज़रूरी है", setupTools:"इंस्टॉलेशन टूल", languageId:"भाषा की पहचान",
+  speakers:"वक्ताओं की पहचान", voices:"आवाज़ की पहचान", speechActivity:"बोली का पता लगाना",
+  cpuModel:"CPU मोड के लिए यह मॉडल ज़रूरी है।", extraModels:"वैकल्पिक डाउनलोड", chooseModel:"अनुवाद का कम से कम एक मॉडल चुनें।",
+  closed:"ऐप बंद हो गया", chooseFiles:"चयन बदलें", retryHelp:"इंटरनेट कनेक्शन और डिस्क में खाली जगह जाँचकर दोबारा कोशिश करें।",
+  checking:"फ़ाइलें जाँची जा रही हैं…", preparing:"तैयारी जारी है…", installing:"घटक इंस्टॉल हो रहे हैं…",
+  stopping:"डाउनलोड रोका जा रहा है…", reconnecting:"फिर कोशिश हो रही है…", waiting:"डेटा का इंतज़ार…",
+  noReply:"ऐप जवाब नहीं दे रहा है। कुछ सेकंड बाद फिर कोशिश करें।", checkFiles:"कुछ फ़ाइलें अभी भी चाहिए। चयन जाँचकर उन्हें डाउनलोड करें।", launchFailed:"ऐप शुरू नहीं हो सका",
+  restartHelp:"ऐप बंद करके फिर खोलें। समस्या बनी रहे तो नीचे विवरण देखें।", details:"गड़बड़ी का विवरण", uiLang:"ऐप की भाषा",
+    q:"अनुवाद की तैयारी",
+    qsub:"ज़रूरी फ़ाइलें डाउनलोड करें। इंस्टॉल होने के बाद आप बिना इंटरनेट के अनुवाद कर सकेंगे।",
+    g_libs:"ऐप की लाइब्रेरी", g_runtime:"ऐप चलाने के घटक", g_asr:"बोली की पहचान",
+    g_service:"ऑडियो प्रोसेसिंग", g_mt:"अनुवाद मॉडल",
+    dl:"डाउनलोड करें", close:"बंद करें", cont:"जारी रखें", stop:"रोकें",
+    running:"डाउनलोड हो रहा है…", ready:"शुरू करने के लिए तैयार",
+    failed:"इंस्टॉलेशन पूरा नहीं हुआ",
+    need:"डाउनलोड करना", total:"कुल", free:"डिस्क पर खाली जगह",
+    already:"पहले से डाउनलोड", missing:"डाउनलोड नहीं हुआ", damaged:"खराब, दोबारा होगा",
+    skip:"इस PC पर ज़रूरी नहीं", mirrors:"स्रोत: {n}", speed:"{v} MB/सेकंड", eta:"लगभग {t} बाकी",
+    eta_none:"बाकी समय —", must:"अनिवार्य",
+    mt_hint:"इस कंप्यूटर के लिए उपयुक्त मॉडल चुन लिया है। शुरू करने के लिए एक ही काफ़ी है।",
+    nvidia:"NVIDIA ग्राफ़िक कार्ड मिला", amd:"NVIDIA कार्ड नहीं — CUDA फ़ाइलें छोड़ी जा रही हैं",
+    vc:"Visual C++ माहौल भी इंस्टॉल होगा",
+    offline:"डाउनलोड के लिए इंटरनेट चाहिए",
+    lowfree:"डिस्क पर पर्याप्त खाली जगह नहीं है",
+    logBtn:"लॉग", retry:"फिर कोशिश करें",
+    allok:"सब कुछ पहले से डाउनलोड और सही है — जारी रख सकते हैं",
+    launch:"प्रोग्राम शुरू हो रहा है…",
+    launchsub:"प्रोग्राम खुल रहा है, कुछ सेकंड लगेंगे। सब तैयार होने पर इंटरफ़ेस अपने आप खुलेगा।",
+    launch_elapsed:"{t} सेकंड बीते",
+    launch_fail:"शुरू नहीं हो सका। खुद खोलें:",
+    openCpu:"सामान्य मोड में खोलें", getCpu:"सामान्य मोड के लिए डाउनलोड करें",
+    modeRow:"संचालन मोड", mAuto:"स्वचालित", mStd:"प्रदर्शन", mCpu:"सामान्य",
+    modeNoteStd:"ऐप आवाज़ें याद रखता है और ग्राहक की भाषा अपने आप पहचानता है।",
+    modeNoteCpu:"दो माइक्रोफ़ोन चाहिए। ग्राहक की भाषा खुद चुनें। आवाज़ याद नहीं रखी जाएगी।",
+    modeDet:"स्वतः पहचाना गया", cpuNot:"CPU मोड में आवश्यक नहीं",
+    lowRam:"8 GB से कम RAM: प्रोग्राम धीमा चलेगा"
+
+  },
+  ar:{
+  sourceTitle:"مصادر النماذج", sourceAllow:"بالضغط على «{btn}» تسمح بالتنزيل من المواقع المذكورة.", sourceBy:"إعداد الملفات",
+  step:"الخطوة {i} من {n}",
+  core:"المكونات الأساسية", licenses:"تراخيص المكونات", suggested:"موصى به",
+  repair:"يحتاج إلى إصلاح", setupTools:"أدوات التثبيت", languageId:"اكتشاف اللغة",
+  speakers:"تمييز المتحدثين", voices:"تذكّر الصوت", speechActivity:"اكتشاف الكلام",
+  cpuModel:"هذا النموذج مطلوب في وضع المعالج.", extraModels:"تنزيلات اختيارية", chooseModel:"اختر نموذج ترجمة واحدًا على الأقل.",
+  closed:"تم إغلاق التطبيق", chooseFiles:"تغيير الاختيار", retryHelp:"تحقق من اتصال الإنترنت والمساحة المتاحة على القرص ثم أعد المحاولة.",
+  checking:"جارٍ فحص الملفات…", preparing:"جارٍ التحضير…", installing:"جارٍ تثبيت المكونات…",
+  stopping:"جارٍ إيقاف التنزيل…", reconnecting:"جارٍ إعادة المحاولة…", waiting:"بانتظار البيانات…",
+  noReply:"التطبيق لا يستجيب. أعد المحاولة بعد بضع ثوانٍ.", checkFiles:"بعض الملفات ناقصة. راجع اختيارك ونزّلها.", launchFailed:"تعذّر بدء التطبيق",
+  restartHelp:"أغلق التطبيق وافتحه من جديد. إذا تكررت المشكلة فراجع التفاصيل أدناه.", details:"تفاصيل الخطأ", uiLang:"لغة التطبيق",
+    q:"إعداد الترجمة",
+    qsub:"نزّل المكونات الناقصة. بعد التثبيت يمكنك الترجمة دون اتصال بالإنترنت.",
+    g_libs:"مكتبات التطبيق", g_runtime:"مكونات التشغيل", g_asr:"التعرف على الكلام",
+    g_service:"معالجة الصوت", g_mt:"نماذج الترجمة",
+    dl:"تنزيل", close:"إغلاق", cont:"متابعة", stop:"إيقاف",
+    running:"جارٍ التنزيل…", ready:"جاهز للبدء",
+    failed:"تعذّر إكمال التثبيت",
+    need:"المطلوب تنزيله", total:"الإجمالي", free:"مساحة فارغة على القرص",
+    already:"منزّل سابقًا", missing:"غير منزّل", damaged:"تالف، سيُنزل مجددًا",
+    skip:"غير ضروري على هذا الحاسوب", mirrors:"المصادر: {n}", speed:"{v} م.ب/ث", eta:"متبقٍ ~{t}",
+    eta_none:"الوقت المتبقي —", must:"إلزامي",
+    mt_hint:"اخترنا نموذجًا يناسب هذا الجهاز. يكفي نموذج واحد للبدء.",
+    nvidia:"تم العثور على بطاقة NVIDIA", amd:"لا توجد بطاقة NVIDIA — تُتجاوز ملفات CUDA",
+    vc:"سيتم أيضًا تثبيت بيئة Visual C++",
+    offline:"مطلوب اتصال بالإنترنت للتنزيل",
+    lowfree:"لا توجد مساحة كافية على القرص",
+    logBtn:"السجل", retry:"إعادة المحاولة",
+    allok:"كل شيء منزّل وسليم — يمكنك المتابعة",
+    launch:"جارٍ تشغيل البرنامج…",
+    launchsub:"البرنامج يقلع الآن ويستغرق بضع ثوانٍ. تفتح الواجهة بنفسها عندما يكتمل كل شيء.",
+    launch_elapsed:"انقضى {t} ثانية",
+    launch_fail:"لم يتم التشغيل. افتحه يدويًا:",
+    openCpu:"فتح في الوضع العادي", getCpu:"تنزيل ملفات الوضع العادي",
+    modeRow:"وضع التشغيل", mAuto:"تلقائي", mStd:"الأداء", mCpu:"عادي",
+    modeNoteStd:"يتذكر التطبيق الأصوات ويكتشف لغة العميل تلقائيًا.",
+    modeNoteCpu:"تحتاج إلى ميكروفونين. اختر لغة العميل يدويًا. لن يتذكر التطبيق الأصوات.",
+    modeDet:"تم اكتشافه تلقائيًا", cpuNot:"غير مطلوب في وضع المعالج",
+    lowRam:"أقل من 8 جيجابايت من الذاكرة: سيكون البرنامج أبطأ"
+
+  },
+  fa:{
+  sourceTitle:"منابع مدل‌ها", sourceAllow:"با انتخاب «{btn}» به برنامه اجازه می‌دهید از سایت‌های فهرست‌شده دانلود کند.", sourceBy:"آماده‌سازی فایل‌ها",
+  step:"مرحلهٔ {i} از {n}",
+  core:"اجزای اصلی", licenses:"مجوزهای اجزا", suggested:"پیشنهادی",
+  repair:"نیاز به ترمیم", setupTools:"ابزارهای نصب", languageId:"تشخیص زبان",
+  speakers:"تشخیص گویندگان", voices:"شناخت صدا", speechActivity:"تشخیص بازهٔ گفتار",
+  cpuModel:"حالت پردازنده به این مدل نیاز دارد.", extraModels:"دانلودهای اختیاری", chooseModel:"حداقل یک مدل ترجمه انتخاب کنید.",
+  closed:"برنامه بسته شد", chooseFiles:"تغییر انتخاب", retryHelp:"اتصال اینترنت و فضای خالی دیسک را بررسی و دوباره تلاش کنید.",
+  checking:"در حال بررسی فایل‌ها…", preparing:"در حال آماده‌سازی…", installing:"در حال نصب اجزا…",
+  stopping:"در حال توقف دانلود…", reconnecting:"تلاش دوباره…", waiting:"در انتظار داده…",
+  noReply:"برنامه پاسخ نمی‌دهد. چند ثانیهٔ دیگر دوباره تلاش کنید.", checkFiles:"چند فایل دیگر لازم است. انتخابتان را بررسی و آن‌ها را دانلود کنید.", launchFailed:"برنامه اجرا نشد",
+  restartHelp:"برنامه را ببندید و دوباره باز کنید. اگر مشکل تکرار شد جزئیات زیر را ببینید.", details:"جزئیات خطا", uiLang:"زبان برنامه",
+    q:"آماده‌سازی ترجمه",
+    qsub:"اجزای باقی‌مانده را دانلود کنید. پس از نصب می‌توانید بدون اینترنت ترجمه کنید.",
+    g_libs:"کتابخانه‌های برنامه", g_runtime:"اجزای اجرا", g_asr:"تشخیص گفتار",
+    g_service:"پردازش صدا", g_mt:"مدل‌های ترجمه",
+    dl:"دانلود", close:"بستن", cont:"ادامه", stop:"توقف",
+    running:"در حال دانلود…", ready:"آمادهٔ شروع",
+    failed:"نصب کامل نشد",
+    need:"برای دانلود", total:"مجموع", free:"فضای خالی دیسک",
+    already:"قبلاً دانلود شده", missing:"دانلود نشده", damaged:"آسیب‌دیده، دوباره دانلود می‌شود",
+    skip:"روی این رایانه لازم نیست", mirrors:"منابع: {n}", speed:"{v} MB/ثانیه", eta:"حدود {t} باقی‌مانده",
+    eta_none:"زمان باقی‌مانده —", must:"لازم",
+    mt_hint:"مدل مناسب این رایانه انتخاب شده است. برای شروع یک مدل کافی است.",
+    nvidia:"کارت گرافیک NVIDIA پیدا شد", amd:"کارت NVIDIA نیست — فایل‌های CUDA رد می‌شوند",
+    vc:"محیط Visual C++ هم نصب می‌شود",
+    offline:"برای دانلود به اینترنت نیاز است",
+    lowfree:"فضای خالی دیسک کافی نیست",
+    logBtn:"گزارش", retry:"تلاش دوباره",
+    allok:"همه چیز از قبل دانلود و سالم است — می‌توانید ادامه دهید",
+    launch:"در حال شروع برنامه…",
+    launchsub:"برنامه در حال بالا آمدن است و چند ثانیه طول می‌کشد. رابط کاربری خودش باز می‌شود.",
+    launch_elapsed:"{t} ثانیه گذشت",
+    launch_fail:"شروع نشد. دستی باز کنید:",
+    openCpu:"باز کردن در حالت معمولی", getCpu:"دانلود برای حالت معمولی",
+    modeRow:"حالت اجرا", mAuto:"خودکار", mStd:"عملکرد", mCpu:"معمولی",
+    modeNoteStd:"برنامه صداها را به خاطر می‌سپارد و زبان مشتری را خودکار تشخیص می‌دهد.",
+    modeNoteCpu:"دو میکروفن لازم است. زبان مشتری را دستی انتخاب کنید. صداها به خاطر سپرده نمی‌شوند.",
+    modeDet:"به‌طور خودکار شناسایی شد", cpuNot:"در حالت CPU لازم نیست",
+    lowRam:"کمتر از 8 گیگ RAM: برنامه کندتر کار خواهد کرد"
+
+  }
+};
+
+const MSG = {
+  en:{
+    start_host:"starting: {host}", retry_n:"retry {n}/{max}: {file}",
+    resume_host:"resuming from {host}", done:"done",
+    extract_n:"extracting {i}/{n}", packages:"packages",
+    installer_run:"running installer", from_pack:"taken from USB: {file}",
+    from_project:"copied from the project: {path}", checking:"Checking files…",
+    begin_item:"item: {id} ({kind})", item_ok:"{id}: done",
+    item_err:"{id}: error — {why}", already_in:"{id}: already in place",
+    stopped:"stopped by user", ok_files:"done ({n} files)",
+    already:"already in place", file_missing:"file did not appear",
+    size_diff:"size {got} ≠ expected {want}", sha_diff:"sha256 mismatch",
+    head_diff:"head hash mismatch", tail_diff:"tail hash mismatch",
+    no_mirrors:"no working mirror", pip_silent:"pip silent for {n} s"
+  },
+  ja:{
+    start_host:"開始: {host}", retry_n:"再試行 {n}/{max}: {file}",
+    resume_host:"{host} から続きを取得", done:"完了",
+    extract_n:"展開 {i}/{n}", packages:"パッケージ",
+    installer_run:"インストーラーを実行中", from_pack:"USB から使用: {file}",
+    from_project:"プロジェクトからコピー: {path}", checking:"ファイルを確認しています…",
+    begin_item:"項目: {id} ({kind})", item_ok:"{id}: 完了",
+    item_err:"{id}: エラー — {why}", already_in:"{id}: すでにあります",
+    stopped:"ユーザーが停止しました", ok_files:"完了 ({n} ファイル)",
+    already:"すでにあります", file_missing:"ファイルが作成されませんでした",
+    size_diff:"サイズ {got} ≠ 期待 {want}", sha_diff:"sha256 が一致しません",
+    head_diff:"先頭のハッシュが一致しません", tail_diff:"末尾のハッシュが一致しません",
+    no_mirrors:"動作する取得先がありません", pip_silent:"pip が {n} 秒無応答"
+  },
+  ru:{
+    start_host:"начинаю: {host}", retry_n:"повтор {n}/{max}: {file}",
+    resume_host:"продолжаю с {host}", done:"готово",
+    extract_n:"распаковка {i}/{n}", packages:"пакеты",
+    installer_run:"запускаю установщик", from_pack:"взято с флешки: {file}",
+    from_project:"взято из проекта: {path}", checking:"Проверяем файлы…",
+    begin_item:"пункт: {id} ({kind})", item_ok:"{id}: готово",
+    item_err:"{id}: ошибка — {why}", already_in:"{id}: уже на месте",
+    stopped:"остановлено пользователем", ok_files:"готово ({n} файлов)",
+    already:"уже на месте", file_missing:"файл не появился",
+    size_diff:"размер {got} ≠ ожидаемого {want}", sha_diff:"sha256 не совпал",
+    head_diff:"хеш головы не совпал", tail_diff:"хеш хвоста не совпал",
+    no_mirrors:"нет рабочих зеркал", pip_silent:"pip молчит {n} сек"
+  },
+  zh:{
+    start_host:"开始：{host}", retry_n:"重试 {n}/{max}：{file}",
+    resume_host:"从 {host} 继续下载", done:"完成",
+    extract_n:"解压 {i}/{n}", packages:"安装包",
+    installer_run:"正在运行安装程序", from_pack:"取自U盘：{file}",
+    from_project:"从项目复制：{path}", checking:"正在检查文件…",
+    begin_item:"项目：{id}（{kind}）", item_ok:"{id}：完成",
+    item_err:"{id}：出错 — {why}", already_in:"{id}：已存在",
+    stopped:"已被用户停止", ok_files:"完成（{n} 个文件）",
+    already:"已存在", file_missing:"文件没有出现",
+    size_diff:"大小 {got} ≠ 预期 {want}", sha_diff:"sha256 不匹配",
+    head_diff:"文件头哈希不匹配", tail_diff:"文件尾哈希不匹配",
+    no_mirrors:"没有可用的下载源", pip_silent:"pip 无响应 {n} 秒"
+  },
+  ko:{
+    start_host:"시작: {host}", retry_n:"재시도 {n}/{max}: {file}",
+    resume_host:"{host}에서 이어서 받기", done:"완료",
+    extract_n:"풀기 {i}/{n}", packages:"패키지",
+    installer_run:"설치 프로그램 실행", from_pack:"USB에서 사용: {file}",
+    from_project:"프로젝트에서 복사: {path}", checking:"파일 확인 중…",
+    begin_item:"항목: {id} ({kind})", item_ok:"{id}: 완료",
+    item_err:"{id}: 오류 — {why}", already_in:"{id}: 이미 있습니다",
+    stopped:"사용자가 중지했습니다", ok_files:"완료 ({n}개 파일)",
+    already:"이미 있습니다", file_missing:"파일이 만들어지지 않았습니다",
+    size_diff:"크기 {got} ≠ 기대 {want}", sha_diff:"sha256 불일치",
+    head_diff:"앞 부분 해시 불일치", tail_diff:"끝 부분 해시 불일치",
+    no_mirrors:"작동하는 받는 곳이 없습니다", pip_silent:"pip이 {n}초 무응답"
+  },
+  es:{
+    start_host:"comenzando: {host}", retry_n:"reintento {n}/{max}: {file}",
+    resume_host:"continuando desde {host}", done:"listo",
+    extract_n:"extrayendo {i}/{n}", packages:"paquetes",
+    installer_run:"ejecutando el instalador", from_pack:"tomado de la USB: {file}",
+    from_project:"copiado del proyecto: {path}", checking:"Comprobando archivos…",
+    begin_item:"elemento: {id} ({kind})", item_ok:"{id}: listo",
+    item_err:"{id}: error — {why}", already_in:"{id}: ya está",
+    stopped:"detenido por el usuario", ok_files:"listo ({n} archivos)",
+    already:"ya está", file_missing:"el archivo no apareció",
+    size_diff:"tamaño {got} ≠ esperado {want}", sha_diff:"sha256 no coincide",
+    head_diff:"el hash del inicio no coincide", tail_diff:"el hash del final no coincide",
+    no_mirrors:"ninguna fuente funciona", pip_silent:"pip sin respuesta {n} s"
+  },
+  fr:{
+    start_host:"démarrage : {host}", retry_n:"essai {n}/{max} : {file}",
+    resume_host:"reprise depuis {host}", done:"terminé",
+    extract_n:"extraction {i}/{n}", packages:"paquets",
+    installer_run:"lancement de l'installateur", from_pack:"pris sur la clé USB : {file}",
+    from_project:"copié depuis le projet : {path}", checking:"Vérification des fichiers…",
+    begin_item:"élément : {id} ({kind})", item_ok:"{id} : terminé",
+    item_err:"{id} : erreur — {why}", already_in:"{id} : déjà présent",
+    stopped:"arrêté par l'utilisateur", ok_files:"terminé ({n} fichiers)",
+    already:"déjà présent", file_missing:"le fichier n'est pas apparu",
+    size_diff:"taille {got} ≠ attendu {want}", sha_diff:"sha256 différent",
+    head_diff:"empreinte du début différente", tail_diff:"empreinte de la fin différente",
+    no_mirrors:"aucune source fonctionnelle", pip_silent:"pip muet pendant {n} s"
+  },
+  de:{
+    start_host:"start: {host}", retry_n:"Wiederholung {n}/{max}: {file}",
+    resume_host:"Fortsetzung über {host}", done:"fertig",
+    extract_n:"Entpacken {i}/{n}", packages:"Pakete",
+    installer_run:"Installateur wird gestartet", from_pack:"vom USB-Stick: {file}",
+    from_project:"aus dem Projekt kopiert: {path}", checking:"Dateien werden geprüft…",
+    begin_item:"Posten: {id} ({kind})", item_ok:"{id}: fertig",
+    item_err:"{id}: Fehler — {why}", already_in:"{id}: schon vorhanden",
+    stopped:"vom Benutzer gestoppt", ok_files:"fertig ({n} Dateien)",
+    already:"schon vorhanden", file_missing:"Datei ist nicht erschienen",
+    size_diff:"Größe {got} ≠ erwartet {want}", sha_diff:"sha256 stimmt nicht",
+    head_diff:"Hash am Anfang stimmt nicht", tail_diff:"Hash am Ende stimmt nicht",
+    no_mirrors:"keine funktionierende Quelle", pip_silent:"pip schweigt {n} s"
+  },
+  it:{
+    start_host:"avvio: {host}", retry_n:"tentativo {n}/{max}: {file}",
+    resume_host:"ripresa da {host}", done:"fatto",
+    extract_n:"estrazione {i}/{n}", packages:"pacchetti",
+    installer_run:"avvio dell'installatore", from_pack:"preso dalla chiavetta USB: {file}",
+    from_project:"copiato dal progetto: {path}", checking:"Verifica dei file…",
+    begin_item:"voce: {id} ({kind})", item_ok:"{id}: fatto",
+    item_err:"{id}: errore — {why}", already_in:"{id}: già presente",
+    stopped:"fermato dall'utente", ok_files:"fatto ({n} file)",
+    already:"già presente", file_missing:"il file non è comparso",
+    size_diff:"dimensione {got} ≠ previsto {want}", sha_diff:"sha256 non coincide",
+    head_diff:"hash iniziale non coincide", tail_diff:"hash finale non coincide",
+    no_mirrors:"nessuna sorgente funziona", pip_silent:"pip silenzioso per {n} s"
+  },
+  pt:{
+    start_host:"começando: {host}", retry_n:"tentativa {n}/{max}: {file}",
+    resume_host:"continuando de {host}", done:"pronto",
+    extract_n:"extraindo {i}/{n}", packages:"pacotes",
+    installer_run:"executando o instalador", from_pack:"pegado do pendrive: {file}",
+    from_project:"copiado do projeto: {path}", checking:"Verificando arquivos…",
+    begin_item:"item: {id} ({kind})", item_ok:"{id}: pronto",
+    item_err:"{id}: erro — {why}", already_in:"{id}: já está lá",
+    stopped:"parado pelo usuário", ok_files:"pronto ({n} arquivos)",
+    already:"já está lá", file_missing:"o arquivo não apareceu",
+    size_diff:"tamanho {got} ≠ esperado {want}", sha_diff:"sha256 não confere",
+    head_diff:"hash do começo não confere", tail_diff:"hash do fim não confere",
+    no_mirrors:"nenhuma fonte funciona", pip_silent:"pip calado por {n} s"
+  },
+  nl:{
+    start_host:"starten: {host}", retry_n:"poging {n}/{max}: {file}",
+    resume_host:"vervolg via {host}", done:"klaar",
+    extract_n:"uitpakken {i}/{n}", packages:"pakketten",
+    installer_run:"installateur wordt gestart", from_pack:"van de usb-stick: {file}",
+    from_project:"uit het project gekopieerd: {path}", checking:"Bestanden controleren…",
+    begin_item:"item: {id} ({kind})", item_ok:"{id}: klaar",
+    item_err:"{id}: fout — {why}", already_in:"{id}: al aanwezig",
+    stopped:"gestopt door gebruiker", ok_files:"klaar ({n} bestanden)",
+    already:"al aanwezig", file_missing:"bestand verscheen niet",
+    size_diff:"grootte {got} ≠ verwacht {want}", sha_diff:"sha256 komt niet overeen",
+    head_diff:"hash van het begin komt niet overeen", tail_diff:"hash van het einde komt niet overeen",
+    no_mirrors:"geen werkende bron", pip_silent:"pip zwijgt {n} s"
+  },
+  pl:{
+    start_host:"startuję: {host}", retry_n:"próba {n}/{max}: {file}",
+    resume_host:"wznawiam z {host}", done:"gotowe",
+    extract_n:"rozpakowywanie {i}/{n}", packages:"pakiety",
+    installer_run:"uruchamiam instalator", from_pack:"wzięte z pendrive'a: {file}",
+    from_project:"skopiowane z projektu: {path}", checking:"Sprawdzanie plików…",
+    begin_item:"pozycja: {id} ({kind})", item_ok:"{id}: gotowe",
+    item_err:"{id}: błąd — {why}", already_in:"{id}: już na miejscu",
+    stopped:"zatrzymane przez użytkownika", ok_files:"gotowe ({n} plików)",
+    already:"już na miejscu", file_missing:"plik się nie pojawił",
+    size_diff:"rozmiar {got} ≠ oczekiwany {want}", sha_diff:"sha256 nie zgadza się",
+    head_diff:"hash początku nie zgadza się", tail_diff:"hash końca nie zgadza się",
+    no_mirrors:"źródło nie działa", pip_silent:"pip milczy {n} s"
+  },
+  cs:{
+    start_host:"začínám: {host}", retry_n:"pokus {n}/{max}: {file}",
+    resume_host:"pokračuji ze {host}", done:"hotovo",
+    extract_n:"rozbalování {i}/{n}", packages:"balíčky",
+    installer_run:"spouštím instalátor", from_pack:"vzato z USB: {file}",
+    from_project:"zkopírováno z projektu: {path}", checking:"Kontrola souborů…",
+    begin_item:"položka: {id} ({kind})", item_ok:"{id}: hotovo",
+    item_err:"{id}: chyba — {why}", already_in:"{id}: už je na místě",
+    stopped:"zastaveno uživatelem", ok_files:"hotovo ({n} souborů)",
+    already:"už je na místě", file_missing:"soubor se neobjevil",
+    size_diff:"velikost {got} ≠ očekávaná {want}", sha_diff:"sha256 nesedí",
+    head_diff:"hash začátku nesedí", tail_diff:"hash konce nesedí",
+    no_mirrors:"žádný zdroj nefunguje", pip_silent:"pip mlčí {n} s"
+  },
+  tr:{
+    start_host:"başlıyor: {host}", retry_n:"deneme {n}/{max}: {file}",
+    resume_host:"{host} üzerinden devam", done:"tamam",
+    extract_n:"açılıyor {i}/{n}", packages:"paketler",
+    installer_run:"kurulum başlatılıyor", from_pack:"USB'den alındı: {file}",
+    from_project:"projeden kopyalandı: {path}", checking:"Dosyalar kontrol ediliyor…",
+    begin_item:"madde: {id} ({kind})", item_ok:"{id}: tamam",
+    item_err:"{id}: hata — {why}", already_in:"{id}: zaten yerinde",
+    stopped:"kullanıcı durdurdu", ok_files:"tamam ({n} dosya)",
+    already:"zaten yerinde", file_missing:"dosya oluşmadı",
+    size_diff:"boyut {got} ≠ beklenen {want}", sha_diff:"sha256 uyuşmuyor",
+    head_diff:"baş kısmının hash'i uyuşmuyor", tail_diff:"son kısmının hash'i uyuşmuyor",
+    no_mirrors:"çalışan kaynak yok", pip_silent:"pip {n} s boyunca sessiz"
+  },
+  vi:{
+    start_host:"đang bắt đầu: {host}", retry_n:"thử lại {n}/{max}: {file}",
+    resume_host:"tiếp tục từ {host}", done:"xong",
+    extract_n:"đang giải nén {i}/{n}", packages:"gói",
+    installer_run:"đang chạy trình cài đặt", from_pack:"lấy từ USB: {file}",
+    from_project:"sao chép từ dự án: {path}", checking:"Đang kiểm tra tệp…",
+    begin_item:"mục: {id} ({kind})", item_ok:"{id}: xong",
+    item_err:"{id}: lỗi — {why}", already_in:"{id}: đã có sẵn",
+    stopped:"người dùng đã dừng", ok_files:"xong ({n} tệp)",
+    already:"đã có sẵn", file_missing:"tệp không xuất hiện",
+    size_diff:"kích thước {got} ≠ dự kiến {want}", sha_diff:"sha256 không khớp",
+    head_diff:"hash đầu tệp không khớp", tail_diff:"hash cuối tệp không khớp",
+    no_mirrors:"không có nguồn nào hoạt động", pip_silent:"pip im lặng {n} giây"
+  },
+  th:{
+    start_host:"เริ่ม: {host}", retry_n:"ลองใหม่ {n}/{max}: {file}",
+    resume_host:"ดำเนินการต่อจาก {host}", done:"เสร็จ",
+    extract_n:"กำลังแตกไฟล์ {i}/{n}", packages:"แพ็กเกจ",
+    installer_run:"กำลังรันตัวติดตั้ง", from_pack:"ใช้จากแฟลชไดรฟ์: {file}",
+    from_project:"คัดลอกจากโปรเจกต์: {path}", checking:"กำลังตรวจสอบไฟล์…",
+    begin_item:"รายการ: {id} ({kind})", item_ok:"{id}: เสร็จ",
+    item_err:"{id}: ข้อผิดพลาด — {why}", already_in:"{id}: มีอยู่แล้ว",
+    stopped:"ผู้ใช้หยุดแล้ว", ok_files:"เสร็จ ({n} ไฟล์)",
+    already:"มีอยู่แล้ว", file_missing:"ไฟล์ไม่ปรากฏขึ้น",
+    size_diff:"ขนาด {got} ≠ ที่คาด {want}", sha_diff:"sha256 ไม่ตรง",
+    head_diff:"แฮชส่วนหัวไม่ตรง", tail_diff:"แฮชส่วนท้ายไม่ตรง",
+    no_mirrors:"ไม่มีแหล่งที่ใช้งานได", pip_silent:"pip เงียบ {n} วินาที"
+  },
+  id:{
+    start_host:"mulai: {host}", retry_n:"percobaan {n}/{max}: {file}",
+    resume_host:"lanjut dari {host}", done:"selesai",
+    extract_n:"meng ekstrak {i}/{n}", packages:"paket",
+    installer_run:"menjalankan pemasang", from_pack:"diambil dari USB: {file}",
+    from_project:"disalin dari proyek: {path}", checking:"Memeriksa file…",
+    begin_item:"item: {id} ({kind})", item_ok:"{id}: selesai",
+    item_err:"{id}: galat — {why}", already_in:"{id}: sudah ada",
+    stopped:"dihentikan pengguna", ok_files:"selesai ({n} berkas)",
+    already:"sudah ada", file_missing:"berkas tidak muncul",
+    size_diff:"ukuran {got} ≠ perkiraan {want}", sha_diff:"sha256 tidak cocok",
+    head_diff:"hash awal tidak cocok", tail_diff:"hash akhir tidak cocok",
+    no_mirrors:"tidak ada sumber yang bekerja", pip_silent:"pip diam {n} detik"
+  },
+  ms:{
+    start_host:"memulai: {host}", retry_n:"percubaan {n}/{max}: {file}",
+    resume_host:"sambung dari {host}", done:"selesai",
+    extract_n:"menyah keluar {i}/{n}", packages:"pakej",
+    installer_run:"melancarkan pemasangan", from_pack:"diambil dari USB: {file}",
+    from_project:"disalin dari projek: {path}", checking:"Menyemak fail…",
+    begin_item:"item: {id} ({kind})", item_ok:"{id}: selesai",
+    item_err:"{id}: ralat — {why}", already_in:"{id}: sudah ada",
+    stopped:"dihenti oleh pengguna", ok_files:"selesai ({n} fail)",
+    already:"sudah ada", file_missing:"fail tidak muncul",
+    size_diff:"saiz {got} ≠ dijangka {want}", sha_diff:"sha256 tidak padan",
+    head_diff:"hash bahagian depan tidak padan", tail_diff:"hash bahagian akhir tidak padan",
+    no_mirrors:"tiada sumber yang berfungsi", pip_silent:"pip diam {n} saat"
+  },
+  fil:{
+    start_host:"sinisimulan: {host}", retry_n:"pagsubok {n}/{max}: {file}",
+    resume_host:"pinagpatuloy mula {host}", done:"tapos",
+    extract_n:"ini-extract {i}/{n}", packages:"mga package",
+    installer_run:"binabatak ang installer", from_pack:"kuha sa USB: {file}",
+    from_project:"kinopya mula proyekto: {path}", checking:"Sinusuri ang mga file…",
+    begin_item:"aytem: {id} ({kind})", item_ok:"{id}: tapos",
+    item_err:"{id}: error — {why}", already_in:"{id}: nandoon na",
+    stopped:"itinigil ng user", ok_files:"tapos ({n} file)",
+    already:"nandoon na", file_missing:"hindi lumitaw ang file",
+    size_diff:"laki {got} ≠ inaasahan {want}", sha_diff:"hindi tugma ang sha256",
+    head_diff:"hindi tugma ang hash sa unang bahagi", tail_diff:"hindi tugma ang hash sa huling bahagi",
+    no_mirrors:"walang gumagana na pinagkuhanan", pip_silent:"pip ay tahimik ng {n} seg"
+  },
+  hi:{
+    start_host:"शुरू: {host}", retry_n:"कोशिश {n}/{max}: {file}",
+    resume_host:"{host} से जारी", done:"पूरा",
+    extract_n:"खोल रहा है {i}/{n}", packages:"पैकेज",
+    installer_run:"इंस्टॉलर चला रहा है", from_pack:"USB से लिया: {file}",
+    from_project:"प्रोजेक्ट से कॉपी: {path}", checking:"फ़ाइलें जाँची जा रही हैं…",
+    begin_item:"आइटम: {id} ({kind})", item_ok:"{id}: पूरा",
+    item_err:"{id}: त्रुटि — {why}", already_in:"{id}: पहले से है",
+    stopped:"यूज़र ने रोक दिया", ok_files:"पूरा ({n} फ़ाइलें)",
+    already:"पहले से है", file_missing:"फ़ाइल नहीं बनी",
+    size_diff:"आकार {got} ≠ अपेक्षित {want}", sha_diff:"sha256 मेल नहीं खाता",
+    head_diff:"शुरुआती हिस्से का hash मेल नहीं खाता", tail_diff:"आख़िरी हिस्से का hash मेल नहीं खाता",
+    no_mirrors:"कोई स्रोत नहीं चला", pip_silent:"pip {n} सेकंड चुप रहा"
+  },
+  ar:{
+    start_host:"بدء: {host}", retry_n:"المحاولة {n}/{max}: {file}",
+    resume_host:"المتابعة من {host}", done:"تم",
+    extract_n:"فك الضغط {i}/{n}", packages:"الحزم",
+    installer_run:"تشغيل برنامج التثبيت", from_pack:"مأخوذ من USB: {file}",
+    from_project:"نسخ من مجلد المشروع: {path}", checking:"جارٍ فحص الملفات…",
+    begin_item:"العنصر: {id} ({kind})", item_ok:"{id}: تم",
+    item_err:"{id}: خطأ — {why}", already_in:"{id}: موجود بالفعل",
+    stopped:"أوقفه المستخدم", ok_files:"تم ({n} ملف)",
+    already:"موجود بالفعل", file_missing:"لم يظهر الملف",
+    size_diff:"الحجم {got} ≠ المتوقع {want}", sha_diff:"sha256 غير مطابق",
+    head_diff:"بصمة بداية الملف غير مطابقة", tail_diff:"بصمة نهاية الملف غير مطابقة",
+    no_mirrors:"لا يوجد مصدر يعمل", pip_silent:"pip صامت {n} ثانية"
+  },
+  fa:{
+    start_host:"شروع: {host}", retry_n:"تلاش {n}/{max}: {file}",
+    resume_host:"ادامه از {host}", done:"تمام شد",
+    extract_n:"در حال استخراج {i}/{n}", packages:"بسته‌ها",
+    installer_run:"اجرای نصب‌کننده", from_pack:"گرفته از فلش USB: {file}",
+    from_project:"کپی از پوشهٔ پروژه: {path}", checking:"در حال بررسی فایل‌ها…",
+    begin_item:"مورد: {id} ({kind})", item_ok:"{id}: تمام شد",
+    item_err:"{id}: خطا — {why}", already_in:"{id}: از قبل موجود است",
+    stopped:"کاربر متوقف کرد", ok_files:"تمام شد ({n} فایل)",
+    already:"از قبل موجود است", file_missing:"فایل ساخته نشد",
+    size_diff:"اندازه {got} ≠ انتظار {want}", sha_diff:"sha256 مطابقت ندارد",
+    head_diff:"hash ابتدای فایل مطابقت ندارد", tail_diff:"hash انتهایی فایل مطابقت ندارد",
+    no_mirrors:"هیچ منبعی کار نمی‌کند", pip_silent:"pip به مدت {n} ثانیه بی‌پاسخ ماند"
+  }
+};
+const LANG_NAMES = {ja:"日本語", ru:"Русский", en:"English", ar:"العربية",
+  cs:"Čeština", de:"Deutsch", es:"Español", fa:"فارسی", fil:"Filipino",
+  fr:"Français", hi:"हिन्दी", id:"Bahasa Indonesia", it:"Italiano",
+  ko:"한국어", ms:"Bahasa Melayu", nl:"Nederlands", pl:"Polski",
+  pt:"Português", th:"ไทย", tr:"Türkçe", vi:"Tiếng Việt", zh:"中文"};
+const RTL = {ar:1, fa:1};
+
+
+function pickLang(){
+  const saved = localStorage.getItem("localstaff_ui");
+  if (saved && UI[saved]) return saved;
+  const nav = (navigator.languages || [navigator.language || "en"])
+    .map(c => String(c || "").toLowerCase());
+  for (const c of nav){ if (UI[c]) return c; const b = c.split("-")[0]; if (UI[b]) return b; }
+  return "en";
+}
+let uiLang = pickLang();
+document.documentElement.lang = uiLang;
+document.documentElement.dir = RTL[uiLang] ? "rtl" : "ltr";
+const T = k => (UI[uiLang] && UI[uiLang][k]) || UI.en[k] || k;
+const L = o => !o ? "" : (typeof o === "string" ? o : (o[uiLang] || o.en || ""));
+
+const M = v => {
+  if (!v) return "";
+  if (typeof v === "string") return v;
+  const s = (MSG[uiLang] && MSG[uiLang][v.k]) || MSG.en[v.k] || v.t || "";
+  return s.replace(/\{(\w+)\}/g, (all, key) =>
+    (v.a && v.a[key] !== undefined && v.a[key] !== null) ? String(v.a[key]) : all);
+};
+function setLang(k){
+  uiLang = k; localStorage.setItem("localstaff_ui", k);
+  document.documentElement.lang = k;
+  document.documentElement.dir = RTL[k] ? "rtl" : "ltr";
+  askSig = ""; render();
+  if (launching){
+    if (launchError) launchFail(launchError);
+    else {
+      $("launchTitle").textContent = T("launch");
+      $("launchMsg").textContent = T("launchsub");
+      $("btnQuit2").textContent = T("close");
+    }
+  }
+}
+
+const $ = id => document.getElementById(id);
+let S = null, last = null, speed = 0, shown = 0;
+
+
+let sel = null, askSig = "";
+
+function syncSel(){
+  if (!S) return;
+  if (!sel) sel = new Set(S.need_ids);
+  const keep = new Set();
+  for (const id of sel){
+    const it = S.items.find(i => i.id === id);
+    if (it && it.status !== "ok" && it.status !== "skip") keep.add(id);
+  }
+
+
+
+  for (const it of S.items){
+    if (it.required && it.status !== "ok" && it.status !== "skip") keep.add(it.id);
+  }
+  sel = keep;
+}
+
+const number = (x, digits = 0) => Number(x).toLocaleString(uiLang,
+  {maximumFractionDigits: digits, minimumFractionDigits: digits});
+function fmt(n){ return n >= 1024 ? number(n/1024,2) + " GB" : (n > 0 && n < 1 ? "<1" : number(n)) + " MB"; }
+const MIN_SPEED = 0.05;
+function etaText(bytes){
+  if (!speed || speed <= 0) return "";
+  if (speed < MIN_SPEED || bytes <= 0) return "";
+  const sec = Math.max(1,bytes / speed);
+  const [v,u] = sec < 90 ? [sec,"second"] : sec < 5400 ? [sec/60,"minute"] : [sec/3600,"hour"];
+  const t = v.toLocaleString(uiLang,{style:"unit",unit:u,unitDisplay:"short",maximumFractionDigits:u==="hour"?1:0});
+  return T("eta").replace("{t}",t);
+}
+
+function buildLangs(){
+  const box = $("langs");
+  let pick = box.firstChild;
+  if (pick){ pick.value = uiLang; pick.setAttribute("aria-label", T("uiLang")); return; }
+  pick = document.createElement("select");
+  pick.setAttribute("aria-label", T("uiLang"));
+  Object.keys(LANG_NAMES).filter(k => UI[k]).forEach(k => {
+    const o = document.createElement("option");
+    o.value = k; o.textContent = LANG_NAMES[k];
+    pick.appendChild(o);
+  });
+  box.appendChild(pick);
+  pick.value = uiLang;
+  pick.onchange = () => setLang(pick.value);
+}
+async function selectProfile(profile){
+  const res = await fetch("/api/profile", {method:"POST", cache:"no-store",
+    headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(12000),
+    body:JSON.stringify({profile})});
+  const next = await res.json();
+  if (!res.ok || !next.items || profile !== "auto" && next.profile !== profile) throw Error();
+  sel = null; askSig = ""; review = false;
+  nextState(next);
+}
+function renderMode(){
+
+
+  const mr = $("modeRow");
+  const pv = S.profile || "standard";
+  const cur = S.profile_src === "manual" ? pv : "auto";
+  mr.innerHTML = '<b>' + T("modeRow") + ':</b> ' +
+    ["auto", "standard", "cpu"].map(p =>
+      '<label class="mopt"><input type="radio" name="pmode" value="' + p + '"> ' +
+      T(p === "auto" ? "mAuto" : p === "standard" ? "mStd" : "mCpu") +
+      '</label>').join("") +
+    '<div class="ds" id="modeNote"></div>';
+  mr.querySelectorAll("input[name=pmode]").forEach(r => {
+    r.checked = r.value === cur;
+    r.disabled = !!pending;
+    r.onchange = async () => {
+      if (!beginAction("modeRow")) return;
+      mr.querySelectorAll("input").forEach(el => el.disabled = true);
+      try{ await selectProfile(r.value); }
+      catch(e){ feedback("noReply"); }
+      finally{ endAction(); askSig = ""; render(); poll(); }
+    };
+  });
+  $("modeNote").textContent = T(pv === "cpu" ? "modeNoteCpu" : "modeNoteStd") +
+    (S.profile_src === "auto" ? " · " + T("modeDet") : "");
+}
+
+function node(tag, cls, text){
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text != null) el.textContent = text;
+  return el;
+}
+const needed = it => it.status !== "ok" && it.status !== "skip";
+const hasTranslator = () => !S.items.some(it => it.group === "mt") ||
+  S.items.some(it => it.group === "mt" && !it.cpu_note &&
+    (it.status === "ok" || (needed(it) && sel.has(it.id))));
+const groupsByType = {libs:"g_libs",runtime:"g_runtime",asr:"g_asr",service:"g_service",mt:"g_mt"};
+function shortName(it){
+  // Keep product names intact, omit network and implementation notes.
+  const base = it.name?.en || L(it.name);
+  if (it.group === "mt"){
+    const note = base.lastIndexOf(" (");
+    return note > 0 && base.endsWith(")") ? base.slice(0,note) : base;
+  }
+  const names = {libs:"g_libs", getpip:"setupTools", langid:"languageId", diar:"speakers",
+    titanet:"voices", titanet_notice:"licenses", silero:"speechActivity", asr_nemotron:"g_asr"};
+  const key = names[it.id];
+  if (key) return T(key);
+  return base.split(" — ")[0] || T(groupsByType[it.group] || "g_runtime");
+}
+function addChoice(it){
+  const row = node("label","it");
+  const cb = node("input");
+  cb.type = "checkbox"; cb.checked = sel.has(it.id);
+  cb.disabled = it.status === "skip" || !!it.required;
+  cb.dataset.item = it.id;
+  cb.onchange = () => {
+    if (cb.checked) sel.add(it.id); else sel.delete(it.id);
+    renderTot();
+  };
+  const text = node("span","item-name");
+  const name = node("bdi","nm", shortName(it)); text.append(name);
+  if (it.status === "damaged") text.append(node("span","ds err",T("damaged")));
+  else if (it.err) text.append(node("span","ds err",T("missing")));
+  if (it.cpu_note) text.append(node("span","ds",T("cpuNot")));
+  else if (it.group === "mt" && (it.required || it.default))
+    text.append(node("span","pill",T(it.required ? "must" : "suggested")));
+  else if (it.group !== "mt" && it.required) name.title = T("must");
+  row.append(cb,text,node("bdi","mb",it.size_mb ? fmt(it.size_mb) : "<1 MB"));
+  return row;
+}
+function bundle(parent, items, title, cls){
+  if (!items.length) return;
+  const panel = node("details","bundle");
+  const header = node("summary"), box = node("div","contents");
+  const size = node("bdi","mb");
+  panel.dataset.kind = cls;
+  header.append(node("span","",title),size);
+  if (items.some(it => it.err || it.status === "damaged")){
+    header.insertBefore(node("span","pill",T("repair")),size);
+    panel.open = true;
+  }
+  panel.append(header,box);
+  for (const it of items) box.append(addChoice(it));
+  parent.append(panel);
+}
+function renderAsk(){
+  $("q").textContent = T("q");
+  $("qsub").textContent = T("qsub");
+  renderMode();
+  $("licTitle").textContent = T("licenses");
+  $("licNote").textContent = L(S.license_note);
+  const terms = $("terms"); terms.replaceChildren();
+  const groups = $("groups");
+  const open = [...groups.querySelectorAll("details[open]")].map(e => e.dataset.kind);
+  groups.replaceChildren();
+  syncSel();
+  const missing = S.items.filter(needed);
+  for (const it of missing){
+    const license = L(it.license?.label);
+    if (!license) continue;
+    const row = node("div");
+    row.append(node("bdi","",L(it.name)),node("bdi","",license));
+    terms.append(row);
+  }
+  const core = missing.filter(i => !i.cpu_note && i.group !== "mt");
+  bundle(groups,core,T("core"),"core");
+  const mts = missing.filter(i => i.group === "mt" && !i.cpu_note);
+  if (mts.length){
+    groups.append(node("h3","grp",T("g_mt")));
+    const installed = S.items.some(i => i.group === "mt" && !i.cpu_note && i.status === "ok");
+    const hint = installed ? "extraModels" : S.profile === "cpu" ? "cpuModel" : "mt_hint";
+    groups.append(node("p","ghint",T(hint)));
+    const list = node("div","models");
+    // Keep manifest order across languages. Choices can include multiple translators.
+    for (const it of mts) list.append(addChoice(it));
+    groups.append(list);
+  }
+  bundle(groups,missing.filter(i => i.cpu_note),T("extraModels"),"extras");
+  for (const e of groups.querySelectorAll(".bundle")) if (open.includes(e.dataset.kind)) e.open = true;
+  renderTot();
+  $("btnClose").textContent = T("close");
+}
+function showSources(id, ids, button){
+  const el = $(id);
+  const list = S.items.filter(it => ids.has(it.id) && needed(it) && it.source);
+  el.hidden = !list.length;
+  const signature = JSON.stringify([uiLang,button,list.map(it=>[it.id,it.source])]);
+  if (el.dataset.signature === signature) return;
+  el.dataset.signature = signature;
+  const opened = el.querySelector("details")?.open;
+  el.replaceChildren();
+  if (!list.length) return;
+  const authors = [...new Set(list.map(it => it.source.author))];
+  const hosts = [...new Set(list.flatMap(it => it.source.hosts))];
+  const details = node("details"), summary = node("summary","",T("sourceTitle")+" · ");
+  summary.append(node("bdi","",authors.join(", ")));
+  const rows = node("div","by");
+  for (const it of list){
+    const {author,publisher,hosts} = it.source;
+    const row = node("div");
+    const by = node("bdi","",author);
+    if (publisher) by.append(" · ",node("bdi","",T("sourceBy")+" — "),node("bdi","",publisher));
+    const title = node("b","",shortName(it));
+    if (it.group !== "mt") title.append(document.createElement("br"),node("bdi","",it.source.name));
+    row.append(title,by,node("bdi","",hosts.join(" · ")));
+    rows.append(row);
+  }
+  details.append(summary,rows);
+  details.open = !!opened;
+  el.append(details,node("bdi","sites",hosts.join(" · ")),
+    node("span","allow",T("sourceAllow").replace("{btn}",button)));
+}
+function renderTot(){
+  const ids = sel || new Set();
+  showSources("askSources",ids,T("dl"));
+  const sum = items => items.reduce((n,it) => n + (ids.has(it.id) && needed(it) ? it.size_mb || 0 : 0),0);
+  const mb = sum(S.items);
+  for (const p of $("groups").querySelectorAll(".bundle")){
+    const core = p.dataset.kind === "core";
+    const size = sum(S.items.filter(it => core ? !it.cpu_note && it.group !== "mt" : it.cpu_note));
+    p.querySelector("summary .mb").textContent = fmt(size);
+  }
+  const ok = hasTranslator();
+  const errs = [];
+  if (!ok) errs.push(T("chooseModel"));
+  if (mb && mb / 1024 > S.free_gb - 1) errs.push(T("lowfree"));
+  if ((S.ram_gb || 0) > 0 && (S.ram_gb || 0) < 8) errs.push(T("lowRam"));
+  if (S.vc_needed && ids.has("vc_redist")) errs.push(T("vc"));
+  const alerts = $("alerts"), tot = $("tot");
+  if (alerts.textContent !== errs.join("")) alerts.replaceChildren(...errs.map(t => node("p","warn",t)));
+  const total = ids.size ? T("need") + "  " + (mb ? fmt(mb) : "<1 MB") : ok ? T("allok") : T("g_mt");
+  const free = T("free") + "  " + number(S.free_gb,1) + " GB";
+  if (tot.textContent !== total + free) tot.replaceChildren(node("span","need",total),node("span","",free));
+  $("btnGo").textContent = T(ids.size || !ok ? "dl" : "cont");
+  $("btnGo").disabled = !!pending || !ok;
+}
+
+let pending = "", review = false, waitingSince = 0, installStart = 0;
+let polling = false, misses = 0, afterPoll = false, slowTimer = 0;
+let statusEpoch = 0, stopping = false;
+function feedback(key){
+  const box = $("connection");
+  box.dataset.key = key;
+  box.textContent = key ? T(key) : "";
+  box.classList.toggle("hide", !key);
+}
+function beginAction(id){
+  if (pending || launching && id !== "btnQuit2") return false;
+  pending = id;
+  ++statusEpoch; // discard state snapshots taken before this click
+  feedback("");
+  $(id).setAttribute("aria-busy","true");
+  document.querySelectorAll(".card button, #groups input:not(:disabled), #modeRow input:not(:disabled)").forEach(el => {
+    if (!el.disabled){ el.disabled = true; el.dataset.restore = "1"; }
+  });
+  clearTimeout(slowTimer);
+  // If no acknowledgement arrives, keep the window usable and allow a retry.
+  slowTimer = setTimeout(() => { if (pending === id){ endAction(); feedback("noReply"); render(); } },18000);
+  return true;
+}
+function endAction(){
+  clearTimeout(slowTimer);
+  if (pending) $(pending).removeAttribute("aria-busy");
+  pending = ""; stopping = false;
+  ++statusEpoch;
+  document.querySelectorAll("[data-restore]").forEach(el => {
+    el.disabled = false;
+    delete el.dataset.restore;
+  });
+}
+const setText = (id,txt) => { if ($(id).textContent !== txt) $(id).textContent = txt; };
+function renderRun(){
+  const p = S.progress || {}, k = p.msg?.k;
+  const ready = S.phase === "ready", err = S.phase === "error";
+  const installing = k === "installer_run" || k === "extract_n" || k === "from_pack" || k === "from_project";
+  const total = p.total_mb || S.need_mb || 0;
+  const done = ready ? total : Math.max(shown, p.done_mb || 0);
+  shown = done;
+  const finishing = k === "checking" || (!!total && done >= total);
+  const pct = ready ? 100 : total ? Math.min(99.9, done / total * 100) : 0;
+  const title = ready ? "ready" : err ? "failed" : stopping ? "stopping" :
+    installing ? "installing" : finishing ? "checking" : "running";
+  setText("runTitle", T(title));
+  $("progress").classList.toggle("busy", !ready && !err);
+  $("progress").classList.toggle("hide",err);
+  $("progress").setAttribute("aria-valuenow",pct.toFixed(1));
+  $("barFill").style.width = pct.toFixed(2) + "%";
+  setText("pct", err ? "" : number(pct,ready || !pct ? 0 : 1) + "%");
+  const parts = [];
+  if (total) parts.push(node("bdi","",fmt(done) + " / " + fmt(total)));
+  if (p.steps && !ready) parts.push(node("span","",T("step").replace("{i}", Math.min(p.steps,p.step || 1)).replace("{n}", p.steps)));
+  const stall = Date.now() - waitingSince > 4000;
+  if (S.phase === "running"){
+    if (installing || finishing || stall){
+      const t0 = installing ? installStart : waitingSince;
+      if (t0) parts.push(node("span","",T("launch_elapsed").replace("{t}",Math.floor((Date.now()-t0)/1000))));
+    } else if (speed >= MIN_SPEED){
+      parts.push(node("bdi","",T("speed").replace("{v}", number(speed,1))));
+      const eta = etaText(Math.max(0, total - done));
+      if (eta) parts.push(node("span","",eta));
+    }
+  }
+  $("pline").replaceChildren(...parts);
+  $("pline").classList.toggle("hide",err);
+  const it = S.items.find(i => i.id === p.cur);
+  let label = it ? (it.group === "mt" ? shortName(it) : T(groupsByType[it.group] || "core")) : T("preparing");
+  if (!installing && !finishing && (k === "retry_n" || stall)) label += " · " + T(k === "retry_n" ? "reconnecting" : "waiting");
+  setText("cur",label);
+  $("cur").classList.toggle("hide",ready || err);
+  const fails = S.items.filter(i => (S.results?.[i.id] && !S.results[i.id].ok) || (i.required && needed(i)));
+  const issues = [...new Set(fails.map(shortName))];
+  const reason = fails.some(i => i.status === "damaged") ? "damaged" : "retryHelp";
+  setText("fails",issues.concat(T(reason)).join("\n"));
+  $("fails").classList.toggle("hide", !err);
+  $("btnCont").classList.toggle("hide", !ready);
+  setText("btnCont",T("cont"));
+  $("btnStop").classList.toggle("hide",ready);
+  $("btnStop").classList.toggle("go",err);
+  $("btnStop").classList.toggle("no",!err);
+  setText("btnStop", T(err ? "retry" : "stop"));
+  if (err) syncSel();
+  showSources("retrySources",err ? sel : new Set(),T("retry"));
+  $("btnBack").classList.toggle("hide",!err);
+  setText("btnBack", T("chooseFiles"));
+}
+function showCpuOption(ask){
+  const fallback = S.phase !== "running" && S.cpu_fallback, box = $("cpuFallback");
+  box.classList.toggle("hide", !fallback);
+  if (!fallback) return;
+  const target = document.querySelector(ask ? "#askCard .actions" : "#runCard .row");
+  if (box.nextElementSibling !== target) target.before(box);
+  const needed = fallback.ids.length > 0;
+  setText("cpuHelp", T("modeNoteCpu"));
+  showSources("cpuSources",new Set(fallback.ids),T("getCpu"));
+  setText("btnCpu", needed ? T("getCpu") + " · Index 2B · " + fmt(fallback.size_mb) : T("openCpu"));
+}
+function render(){
+  buildLangs();
+  if ($("connection").dataset.key) feedback($("connection").dataset.key);
+  if (!S || launching){ return; }
+  const ask = S.phase === "ask" || review;
+  const change = $("askCard").classList.contains("hide") === ask;
+  $("askCard").classList.toggle("hide", !ask);
+  $("runCard").classList.toggle("hide", ask);
+  if (change) window.scrollTo(0,0);
+  showCpuOption(ask);
+  if (!ask){ renderRun(); return; }
+  const sig = uiLang + "|" + S.profile + "|" + S.items.map(i =>
+    [i.id,i.status,i.default,i.required,!!i.err].join(":")).join(",");
+  if (sig !== askSig){ askSig = sig; renderAsk(); } else { renderTot(); }
+}
+function nextState(s){
+  const p = s.progress || {}, now = Date.now();
+  if (S?.phase !== "running" && s.phase === "running"){
+    shown = speed = 0; last = null;
+  }
+  if (s.phase === "running"){
+    const dd = (p.done_mb || 0) - (last?.d || 0);
+    const dt = last ? (now - last.t) / 1000 : 0;
+    const changed = !last || S?.progress?.cur !== p.cur;
+    if (changed || dd > 0) waitingSince = now;
+    if (changed || now - waitingSince > 4000) speed = 0;
+    else if (dt > .35 && dd >= 0) speed = speed * .6 + dd / dt * .4;
+    if (["installer_run","extract_n","from_pack","from_project"].includes(p.msg?.k)){
+      if (!installStart || changed) installStart = now;
+      speed = 0;
+    } else installStart = 0;
+    last = {t:now,d:p.done_mb || 0};
+  }
+  if (s.phase !== "error") review = false;
+  if (s.phase !== S?.phase && (s.phase === "error" || s.phase === "ask")){
+    // Remove completed items from a retry, keep all unfinished choices.
+    askSig = "";
+  }
+  if (stopping && s.phase !== "running") endAction();
+  if (s.phase !== S?.phase) feedback("");
+  S = s; render();
+}
+async function poll(){
+  if (launching) return;
+  if (polling){ afterPoll = true; return; }
+  polling = true;
+  const epoch = statusEpoch;
+  try{
+    const r = await fetch("/api/state", {cache:"no-store",signal:AbortSignal.timeout(10000)});
+    if (!r.ok) throw Error();
+    const s = await r.json();
+    if (launching || epoch !== statusEpoch) return;
+    if (misses && $("connection").dataset.key === "noReply") feedback("");
+    misses = 0;
+    nextState(s);
+  }catch(e){
+    if (!launching && epoch === statusEpoch && ++misses >= 3) feedback("noReply");
+  }finally{
+    polling = false;
+    if (afterPoll){ afterPoll = false; poll(); }
+  }
+}
+
+const LAUNCH_WAIT_MS = 130000;
+let launching = false, launchTimer = null, launchT0 = 0, launchMiss = 0;
+const appUrl = p => "http://127.0.0.1:" + (p || 8756) + "/";
+
+let launchError, launchRequest = false;
+function launchFail(err){
+  launchError = err || {};
+  if (launchTimer){ clearInterval(launchTimer); launchTimer = null; }
+  document.querySelector("#launchCard .spin").classList.add("hide");
+  const crashed = err?.k === "l_crash" || err?.k === "l_fail2";
+  $("launchTitle").textContent = T("launchFailed");
+  $("launchMsg").textContent = crashed ? T("restartHelp") : T("launch_fail") + " " + appUrl(S && S.app_port);
+  $("launchElapsed").textContent = "";
+  $("launchErr").textContent = err?.k === "l_crash" ? [err.a?.type,err.a?.msg].filter(Boolean).join(" · ") : M(err);
+  $("detailsLabel").textContent = T("details");
+  $("report").classList.toggle("hide",!$("launchErr").textContent);
+  $("btnOpen").classList.toggle("hide",crashed);
+  $("btnOpen").textContent = T("cont");
+  $("btnQuit2").textContent = T("close");
+}
+
+function launchPoll(){
+  $("launchElapsed").textContent =
+    T("launch_elapsed").replace("{t}", Math.round((Date.now() - launchT0) / 1000));
+  if (Date.now() - launchT0 > LAUNCH_WAIT_MS){ launchFail(null); return; }
+  if (launchRequest || launchError) return;
+  launchRequest = true;
+  fetch("/api/launch", {cache:"no-store",signal:AbortSignal.timeout(6000)}).then(r => r.json()).then(j => {
+    if (launchError) return;
+    launchMiss = 0;
+    if (j.phase === "ready"){
+      if (launchTimer){ clearInterval(launchTimer); launchTimer = null; }
+      location.href = appUrl(j.port);
+    } else if (j.phase === "failed"){
+      launchFail(j.err);
+    }
+  }).catch(() => {
+
+    if (launchError) return;
+    if (++launchMiss >= 4){
+      if (launchTimer){ clearInterval(launchTimer); launchTimer = null; }
+      location.href = appUrl(S && S.app_port);
+    }
+  }).finally(() => { launchRequest = false; });
+}
+
+function showLaunch(){
+  launching = true; launchT0 = Date.now(); launchMiss = 0;
+  $("askCard").classList.add("hide");
+  $("runCard").classList.add("hide");
+  $("launchCard").classList.remove("hide");
+  document.querySelector("#launchCard .spin").classList.remove("hide");
+  $("launchTitle").textContent = T("launch");
+  $("launchMsg").textContent = T("launchsub");
+  $("report").classList.add("hide");
+  $("btnOpen").classList.add("hide");
+  $("btnQuit2").textContent = T("close");
+  launchPoll();
+  launchTimer = setInterval(launchPoll, 400);
+}
+
+async function goContinue(id){
+  if (!beginAction(id)) return;
+  try {
+    const r = await fetch("/api/continue", {method:"POST",cache:"no-store",
+      headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(15000),
+      body:JSON.stringify({existing: S.phase !== "ready"})});
+    const j = await r.json();
+    if (r.ok && j.go === true){ endAction(); showLaunch(); return; }
+    sel = null; askSig = ""; review = false;
+    await poll();
+    feedback("checkFiles");
+  } catch(e){ feedback("noReply"); }
+  finally{ endAction(); if (!launching) render(); }
+}
+async function startDownload(id){
+  syncSel();
+  if (!hasTranslator()){ review = true; askSig = ""; render(); return; }
+  const ids = [...sel];
+  if (!ids.length){ await goContinue(id); return; }
+  if (!beginAction(id)) return;
+  try{
+    const r = await fetch("/api/start", {method:"POST", cache:"no-store",
+      headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(10000), body: JSON.stringify({ids})});
+    const j = await r.json();
+    if (!r.ok || !j.started){ feedback("noReply"); return; }
+    review = false; askSig = "";
+    // Feedback immediately after acknowledgement, even when state polling is slow.
+    nextState({...S,phase:"running",progress:{},results:{},need_mb:S.items.reduce(
+      (n,i) => n + (sel.has(i.id) ? i.size_mb || 0 : 0),0)});
+  }catch(e){ feedback("noReply"); }
+  finally{ endAction(); poll(); }
+}
+async function quitApp(id){
+  if (!beginAction(id)) return;
+  try{
+    const r = await fetch("/api/quit", {method:"POST", cache:"no-store",signal:AbortSignal.timeout(8000)});
+    if (!r.ok) throw Error();
+    launching = true;
+    clearInterval(launchTimer); clearTimeout(slowTimer);
+    const box = node("div","wrap"), card = node("div","card");
+    card.append(node("h2","",T("closed")));
+    box.append(card); document.body.replaceChildren(box);
+    window.close();
+  }catch(e){ endAction(); feedback("noReply"); }
+}
+$("btnCpu").onclick = async () => {
+  const offer = S.cpu_fallback;
+  if (!offer || !beginAction("btnCpu")) return;
+  try{ await selectProfile("cpu"); }
+  catch(e){ feedback("noReply"); return; }
+  finally{ endAction(); askSig = ""; render(); }
+  // Consent covers only the displayed fallback files. If the disk changed,
+  // keep the CPU checklist visible and require an explicit download.
+  if (S.profile !== "cpu") return;
+  if (!S.need_ids.length) await goContinue("btnGo");
+  else if (S.need_ids.every(id => offer.ids.includes(id))) await startDownload("btnGo");
+  else feedback("checkFiles");
+};
+$("btnGo").onclick = () => startDownload("btnGo");
+$("btnClose").onclick = () => quitApp("btnClose");
+$("btnStop").onclick = async () => {
+  if (S.phase === "error"){ await startDownload("btnStop"); return; }
+  if (!beginAction("btnStop")) return;
+  stopping = true;
+  renderRun();
+  try{
+    const r = await fetch("/api/stop", {method:"POST", cache:"no-store",signal:AbortSignal.timeout(8000)});
+    if (!r.ok) throw Error();
+    poll();
+  }catch(e){ endAction(); feedback("noReply"); renderRun(); }
+};
+$("btnBack").onclick = () => { review = true; askSig = ""; render(); };
+$("btnCont").onclick = () => goContinue("btnCont");
+$("btnOpen").onclick = () => { location.href = appUrl(S && S.app_port); };
+$("btnQuit2").onclick = () => quitApp("btnQuit2");
+buildLangs();
+$("q").textContent = T("checking");
+$("btnClose").textContent = T("close");
+$("btnGo").textContent = T("dl");
+
+
+poll();
+setInterval(poll, 700);
+</script>
+</body>
+</html>

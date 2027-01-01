@@ -1,0 +1,59 @@
+# Local STAFF · Offline AI translator for Windows reception desks
+
+- **Completely free for businesses. No ads.**
+- **Local AI.** No internet needed for translation after setup.
+- **17 spoken languages.** One shared screen. No app for the visitor.
+
+Local STAFF is a two-way speech translator for face-to-face conversations. A guest speaks in their language, the receptionist reads the translation and replies in their own language. Both people see the translated text on the same PC.
+
+**[Get Local STAFF for Windows x64](https://github.com/Yagirokoku/Local-STAFF/releases/tag/v0.1.0)** · [Setup](#set-up-your-front-desk) · [Languages](#supported-languages) · [How it works](docs/ENGINE.md)
+
+> **Preview v0.1.0 is unsigned.** Windows may warn you. Review the [security notes](SECURITY.md) and check the SHA-256 before running it. Keep Windows protection on.
+
+![A hotel guest asks in English to leave her suitcase. The receptionist reads the Japanese translation and answers in Japanese. She sees his reply in English.](docs/media/front-desk.svg)
+
+## At the counter
+
+A guest at a hotel wants to leave a bag after checkout. A customer at a repair shop wants to know the pickup time. A visitor at a tourist information desk needs directions. In each case, staff can start a conversation without asking the visitor to scan a QR code, create an account or press a button.
+
+1. **Press Start.** If you use automatic language detection, let the visitor speak first.
+2. **Take turns.** Each person reads the translation in the other person's column. The app displays text. It doesn't speak the translation aloud.
+3. **Press Stop** before serving the next person. This clears the conversation and any voice profiles learned during it. Installed models and settings stay on the PC.
+
+![Local STAFF showing an example hotel conversation. Japanese replies have English translations on the left. English questions have Japanese translations on the right.](docs/media/window.png)
+
+*English ↔ Japanese at a hotel reception. A scripted example in the Windows app.*
+
+## Set up your front desk
+
+1. **Download** the Windows x64 ZIP from the [v0.1.0 release](https://github.com/Yagirokoku/Local-STAFF/releases/tag/v0.1.0). Choose the Windows package under **Assets**. GitHub's “Source code” archives are for developers.
+2. **Check and extract** the whole ZIP into a private, writable folder on your PC. Read the [verification instructions](SECURITY.md) before opening **Local STAFF.exe** as a normal user.
+3. **Install once while online.** The launcher prepares Python and other components. Review the model sources, licenses and download size, then choose **Download**. Allow several GB for setup. New models also need a connection to download.
+4. **Choose your microphones and languages.** Put one microphone near each person. If you use one shared microphone in Performance mode, place it between you.
+
+| What do you have? | Choose | How it works |
+| --- | --- | --- |
+| A Windows PC without a dedicated graphics card | **Standard** | Two different microphones. Choose both languages before starting. Uses the CPU and the smaller translation model. |
+| A Windows PC with a supported dedicated graphics card | **Performance** | One or two microphones. Can detect the visitor's language and learn a speaker's voice to help filter nearby conversations. |
+
+Two ordinary desktop microphones are a good starting point. Choose the cardioid setting only for a pair of directional microphones. For Performance mode, 6–8 GB of dedicated video memory is a useful starting point. Larger models and other apps can require more.
+
+## Supported languages
+
+Arabic, Chinese, Czech, Dutch, English, French, German, Hindi, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Turkish and Vietnamese.
+
+The interface is available in 22 languages. You can keep the menus in one language while translating between two others.
+
+## Questions from business owners
+
+**Can my business use it for free?** Yes. There is no subscription, per-minute fee, paid API key or advertising. You supply the Windows PC and microphones. [Model and component licenses](THIRD_PARTY_NOTICES.md) apply.
+
+**Does it work without Wi-Fi?** Yes, once you have installed the components and models you need. Speech recognition and translation run on your PC. In normal use, Local STAFF keeps the conversation in memory and does not save a recording or transcript.
+
+**What if a translation looks wrong?** Ask the speaker to repeat a short phrase. Confirm names, prices, dates and other important details. Noise and overlapping voices can cause errors. Use a qualified interpreter when a mistake could have serious consequences.
+
+## For developers
+
+[Inside the speech engine](docs/ENGINE.md) · [Models and licenses](docs/licenses/README.md) · [Build from source](BUILDING.md) · [Security](SECURITY.md)
+
+Copyright 2026–2027 Yagirokoku. Original code is licensed under [Apache 2.0](LICENSE). See [NOTICE](NOTICE) and [third-party notices](THIRD_PARTY_NOTICES.md). Model weights are downloaded separately. Follow the rules for processing speech in your workplace.

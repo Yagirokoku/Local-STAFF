@@ -1,0 +1,20 @@
+* text=auto
+*.py text eol=lf
+*.js text eol=lf
+*.html text eol=lf
+*.rs text eol=lf
+*.ps1 text eol=crlf
+*.dll binary
+*.exe binary
+*.pyd binary
+*.woff2 binary
+*.wav binary
+*.ico binary
+*.png binary
+# Keep third-party notices byte-for-byte, including upstream whitespace.
+/docs/licenses/** -text -whitespace
+/licenses/** -text -whitespace
+/models/** -text -whitespace
+/app/web/fonts/OFL.txt -text -whitespace
+/LICENSE -text
+/NOTICE -text

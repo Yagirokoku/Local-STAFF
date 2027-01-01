@@ -1,0 +1,14 @@
+/// Local STAFF distribution policy, generated from app/downloader.py.
+pub fn staff_url(url: &Url, redirect: bool) -> bool {
+    let Some(host) = url.host_str() else { return false };
+    if !url.username().is_empty() || url.password().is_some() {
+        return false;
+    }
+    if url.scheme() == "http" {
+        return host == "127.0.0.1" && url.port().is_some_and(|p| p > 0);
+    }
+    url.scheme() == "https" && url.port_or_known_default() == Some(443)
+        && (@SOURCES@.contains(&host)
+            || (redirect && (@CDNS@.contains(&host)
+                || @SUFFIXES@.iter().any(|suffix| host.ends_with(*suffix)))))
+}
