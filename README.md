@@ -11,8 +11,8 @@ Local STAFF is a two-way translator for face-to-face conversations with internat
 > **Preview v0.1.0 is unsigned.** Windows may warn you. Review the [security notes](SECURITY.md) and check the SHA-256 before running it. Keep Windows protection on.
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/front-desk.svg#still">
-  <img src="docs/media/front-desk.svg" alt="A hotel guest asks in English to leave her suitcase. The receptionist reads the Japanese translation and answers in Japanese. She sees his reply in English.">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/front-desk-92334e2aadb8.svg?still=1#still">
+  <img src="docs/media/front-desk-92334e2aadb8.svg" alt="A hotel guest asks in English to leave her suitcase. The receptionist reads the Japanese translation and answers in Japanese. She sees his reply in English.">
 </picture>
 
 ## Where can I use it?
@@ -28,8 +28,8 @@ You can use the same setup at a retail counter, a reception desk or any other pl
 In **Performance mode**, Local STAFF can learn your voice for the current conversation. When several people talk at once, this helps filter out nearby colleagues, even if they speak your language.
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/voice-filter.svg#still">
-  <img src="docs/media/voice-filter.svg" alt="Two colleagues chat in Japanese while a staff member helps a visitor. The colleagues’ voices are filtered out. Only the staff member’s reply is translated into English.">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/voice-filter-67e710a67f53.svg?still=1#still">
+  <img src="docs/media/voice-filter-67e710a67f53.svg" alt="Two colleagues chat in Japanese while a staff member helps a visitor. The colleagues’ voices are filtered out. Only the staff member’s reply is translated into English.">
 </picture>
 
 *Everyone behind the counter speaks Japanese. The visitor sees “Your tickets are ready.” The colleagues’ chat about lunch stays off the screen.*
