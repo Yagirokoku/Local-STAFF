@@ -3,7 +3,13 @@ name: Windows build
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/windows.yml', '.github/signpath/launcher.xml', 'brand/**', 'scripts/check_windows_release.ps1', 'VERSION']
+    paths:
+      - '.github/workflows/windows.yml'
+      - '.github/signpath/launcher.xml'
+      - 'brand/**'
+      - 'scripts/check_windows_release.ps1'
+      - 'scripts/tests/test_model_*.py'
+      - 'VERSION'
   workflow_dispatch:
     inputs:
       request_signing:

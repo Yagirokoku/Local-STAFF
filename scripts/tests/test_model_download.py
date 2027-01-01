@@ -67,7 +67,7 @@ def scenario(root, base):
     assert menu[0]["download_bytes"] == row["size"]
     assert service.start("libs", menu) == 404
     assert service.start(key, menu) == 202
-    assert entered.wait(5)
+    assert entered.wait(5), (service.snapshot()["phase"], service.snapshot().get("reason"))
     job = service.snapshot()["job"]
     assert service.start(key, menu) == 409
     assert service.cancel(key, job - 1) == 409
@@ -187,11 +187,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Local) as server:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         with tempfile.TemporaryDirectory() as tmp:
-            scenario(Path(tmp), f"http://127.0.0.1:{server.server_port}")
+            # Use the same canonical root as app.server. Windows TEMP can be an 8.3 alias.
+            scenario(Path(tmp).resolve(), f"http://127.0.0.1:{server.server_port}")
     finally:
         release.set()
         server.shutdown()
 with tempfile.TemporaryDirectory() as tmp:
-    cpu_profile(Path(tmp))
+    cpu_profile(Path(tmp).resolve())
 api()
 print("test_model_download OK")
