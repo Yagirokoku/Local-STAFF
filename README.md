@@ -10,7 +10,10 @@ Local STAFF is a two-way translator for face-to-face conversations with internat
 
 > **Preview v0.1.0 is unsigned.** Windows may warn you. Review the [security notes](SECURITY.md) and check the SHA-256 before running it. Keep Windows protection on.
 
-![A hotel guest asks in English to leave her suitcase. The receptionist reads the Japanese translation and answers in Japanese. She sees his reply in English.](docs/media/front-desk.svg)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/front-desk.svg#still">
+  <img src="docs/media/front-desk.svg" alt="A hotel guest asks in English to leave her suitcase. The receptionist reads the Japanese translation and answers in Japanese. She sees his reply in English.">
+</picture>
 
 ## Where can I use it?
 
@@ -19,6 +22,19 @@ You can use the same setup at a retail counter, a reception desk or any other pl
 - **Shops and service centers** — explain a return, give a repair estimate or agree on a pickup time.
 - **Ticket offices and rental counters** — compare options, prices and departure times.
 - **Salons, hotel front desks and visitor centers** — arrange an appointment, check in a guest or give directions.
+
+## Built for noisy reception desks
+
+In **Performance mode**, Local STAFF can learn your voice for the current conversation. When several people talk at once, this helps filter out nearby colleagues, even if they speak your language.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/voice-filter.svg#still">
+  <img src="docs/media/voice-filter.svg" alt="Two colleagues chat in Japanese while a staff member helps a visitor. The colleagues’ voices are filtered out. Only the staff member’s reply is translated into English.">
+</picture>
+
+*Everyone behind the counter speaks Japanese. The visitor sees “Your tickets are ready.” The colleagues’ chat about lunch stays off the screen.*
+
+For best results, place one microphone near each speaker. Overlapping voices can still cause mistakes, so take turns when you can.
 
 ## How it works
 
