@@ -71,15 +71,15 @@ models or microphone input. It checks the three native version resources
 with `-RequireMetadata` and records their SHA-256 digests in the run summary.
 The hash of an unsigned native file will change when it is signed.
 
-The [code signing policy](SIGNING.md) describes the proposed scope. Signing
-must remain disabled until SignPath Foundation accepts the project and
-the maintainer has configured and reviewed the following controls.
+The optional signing job is disabled by default. It covers only the launcher.
+Keep it disabled unless the maintainer has an authorized signing account
+and has verified the controls below against the [code signing policy](SIGNING.md).
 
 1. Link the exact GitHub repository to the GitHub.com trusted build system
    in SignPath. Restrict signing to this repository and reviewed commits on
    `main`. Set the [launcher configuration](.github/signpath/launcher.xml),
    a submitter without approval rights and a separate human approver.
-   Require MFA. Confirm the publisher name with the Foundation.
+   Require MFA. Verify that the certificate matches the publisher check in the workflow.
 2. In GitHub, protect the `signpath` environment for `main` and require
    approval before job access. Store the submitter token as the environment
    secret `SIGNPATH_API_TOKEN`. Set the environment variables
@@ -94,7 +94,7 @@ the maintainer has configured and reviewed the following controls.
 4. Check the returned launcher and timestamp. No release or tag is created.
    Signing the launcher alone does not pass the full `-RequireSignature`
    check for all three native files. Do not label a partial build as fully
-   signed. Leave the other targets out until their scope is approved.
+   signed. Keep the signing job limited to the launcher.
 
 ## Updating dependencies
 

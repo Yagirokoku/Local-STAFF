@@ -78,7 +78,7 @@ The interface is available in 22 languages. You can keep the menus in one langua
 
 ## Code signing policy
 
-The first Windows preview (v0.1.0) is unsigned. SignPath Foundation is the proposed signing provider for future builds. See [who reviews builds and what a signature covers](SIGNING.md), the [privacy policy](SECURITY.md#privacy-policy) and [how to uninstall](SECURITY.md#uninstall).
+The Windows preview (v0.1.0) is unsigned. See [who reviews builds and what a signature covers](SIGNING.md), the [privacy policy](SECURITY.md#privacy-policy) and [how to uninstall](SECURITY.md#uninstall).
 
 ## For developers
 

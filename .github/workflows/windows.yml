@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       request_signing:
-        description: Submit the launcher to SignPath after Foundation approval
+        description: Request a signature for Local STAFF.exe (requires signing to be enabled)
         type: boolean
         required: false
         default: false
