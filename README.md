@@ -1,20 +1,28 @@
-# Local STAFF · Offline AI translator for Windows reception desks
+# Local STAFF · Offline AI voice translator for Windows
 
 - **Completely free for businesses. No ads.**
 - **Local AI.** No internet needed for translation after setup.
 - **17 spoken languages.** One shared screen. No app for the visitor.
 
-Local STAFF is a two-way speech translator for face-to-face conversations. A guest speaks in their language, the receptionist reads the translation and replies in their own language. Both people see the translated text on the same PC.
+Local STAFF is a two-way translator for face-to-face conversations with international customers. The customer asks a question in their language. You read the translation and reply in yours. Both of you see the conversation on one Windows PC.
 
-**[Get Local STAFF for Windows x64](https://github.com/Yagirokoku/Local-STAFF/releases/tag/v0.1.0)** · [Setup](#set-up-your-front-desk) · [Languages](#supported-languages) · [How it works](docs/ENGINE.md)
+**[Get Local STAFF for Windows x64](https://github.com/Yagirokoku/Local-STAFF/releases/tag/v0.1.0)** · [Setup](#set-up-local-staff) · [Languages](#supported-languages) · [PC requirements](docs/ENGINE.md#recommended-system-requirements) · [Speech engine](docs/ENGINE.md)
 
 > **Preview v0.1.0 is unsigned.** Windows may warn you. Review the [security notes](SECURITY.md) and check the SHA-256 before running it. Keep Windows protection on.
 
 ![A hotel guest asks in English to leave her suitcase. The receptionist reads the Japanese translation and answers in Japanese. She sees his reply in English.](docs/media/front-desk.svg)
 
-## At the counter
+## Where can I use it?
 
-A guest at a hotel wants to leave a bag after checkout. A customer at a repair shop wants to know the pickup time. A visitor at a tourist information desk needs directions. In each case, staff can start a conversation without asking the visitor to scan a QR code, create an account or press a button.
+You can use the same setup at a retail counter, a reception desk or any other place where staff meet customers in person.
+
+- **Shops and service centers** — explain a return, give a repair estimate or agree on a pickup time.
+- **Ticket offices and rental counters** — compare options, prices and departure times.
+- **Salons, hotel front desks and visitor centers** — arrange an appointment, check in a guest or give directions.
+
+## How it works
+
+The customer just speaks. They don't need an app, an account or a QR code.
 
 1. **Press Start.** If you use automatic language detection, let the visitor speak first.
 2. **Take turns.** Each person reads the translation in the other person's column. The app displays text. It doesn't speak the translation aloud.
@@ -22,9 +30,9 @@ A guest at a hotel wants to leave a bag after checkout. A customer at a repair s
 
 ![Local STAFF showing an example hotel conversation. Japanese replies have English translations on the left. English questions have Japanese translations on the right.](docs/media/window.png)
 
-*English ↔ Japanese at a hotel reception. A scripted example in the Windows app.*
+*One example in the Windows app. A hotel guest speaks English and the staff member replies in Japanese. The dialogue is scripted.*
 
-## Set up your front desk
+## Set up Local STAFF
 
 1. **Download** the Windows x64 ZIP from the [v0.1.0 release](https://github.com/Yagirokoku/Local-STAFF/releases/tag/v0.1.0). Choose the Windows package under **Assets**. GitHub's “Source code” archives are for developers.
 2. **Check and extract** the whole ZIP into a private, writable folder on your PC. Read the [verification instructions](SECURITY.md) before opening **Local STAFF.exe** as a normal user.
@@ -36,7 +44,7 @@ A guest at a hotel wants to leave a bag after checkout. A customer at a repair s
 | A Windows PC without a dedicated graphics card | **Standard** | Two different microphones. Choose both languages before starting. Uses the CPU and the smaller translation model. |
 | A Windows PC with a supported dedicated graphics card | **Performance** | One or two microphones. Can detect the visitor's language and learn a speaker's voice to help filter nearby conversations. |
 
-Two ordinary desktop microphones are a good starting point. Choose the cardioid setting only for a pair of directional microphones. For Performance mode, 6–8 GB of dedicated video memory is a useful starting point. Larger models and other apps can require more.
+Two ordinary desktop microphones are a good starting point. Choose the cardioid setting only for a pair of directional microphones. For Performance mode, start with 6–8 GB of dedicated video memory. Larger models and other apps can require more. See [budget graphics cards](docs/ENGINE.md#budget-graphics-cards) for NVIDIA and AMD options.
 
 ## Supported languages
 

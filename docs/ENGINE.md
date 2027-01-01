@@ -1,8 +1,8 @@
 # How Local STAFF translates a conversation
 
-[Front desk guide](../README.md) · [Model sources and licenses](licenses/README.md) · [Build for Windows](../BUILDING.md) · [Security](../SECURITY.md)
+[Quick start for staff](../README.md) · [System requirements](#recommended-system-requirements) · [Budget graphics cards](#budget-graphics-cards) · [Model sources and licenses](licenses/README.md) · [Build for Windows](../BUILDING.md) · [Security](../SECURITY.md)
 
-For a question like “Can I leave my suitcase here?”, the app has to do three things before translating. It needs a clear stretch of audio, a language to listen for and a decision about which person spoke. Those decisions can change at different times. That is why a sentence can appear as a draft and then change when the person pauses.
+Imagine a customer asks, “When can I pick up my order?” Before translating, the app has to do three things. It needs a clear stretch of audio, a language to listen for and a decision about which person spoke. Those decisions can change at different times. That is why a sentence can appear as a draft and then change when the person pauses.
 
 ## Follow one turn
 
@@ -19,7 +19,7 @@ The Windows [launcher](../brand/launcher/launcher.cpp) starts the local componen
 
 ## Why hybrid speech recognition?
 
-ASR means *automatic speech recognition*. Imagine a guest saying “I need the room until … **Friday**.” The first few words can be displayed immediately, but translating them as a complete thought would lose the date. Waiting for silence on every turn makes the screen feel unresponsive. Local STAFF keeps the provisional words separate from the final decision.
+ASR means *automatic speech recognition*. Imagine a customer saying “I need to pick it up by … **Friday**.” The first few words can be displayed immediately, but translating them as a complete thought would lose the date. Waiting for silence on every turn makes the screen feel unresponsive. Local STAFF keeps the provisional words separate from the final decision.
 
 ### Two ways to read the same speech
 
@@ -79,11 +79,50 @@ The translator receives the current source text and a limited amount of recent d
 
 When the GPU translation option for joining phrases is enabled, a short pause followed by a continuation from the same speaker can trigger a new translation of the combined thought. A change of speaker should keep the turns separate. These checks reduce errors but cannot establish that a name, amount or deadline is correct.
 
-## Choosing hardware
+## Recommended system requirements
 
-* **Standard** uses the CPU, two distinct inputs, manual language selection and Index-Translate 2B. A lightweight draft can show progress when there is time. Voice matching and diarization are off. The [CPU planner](../app/cpu_runtime.py) considers physical cores and Windows efficiency classes when assigning work to recognition and translation.
-* **Performance** can place different components on different devices. ASR supports CUDA and Vulkan on compatible systems. A 6–8 GB discrete GPU is a starting point for a smaller configuration. Available memory, supported drivers and the selected models determine which features fit.
-* **Memory during speech** can be higher than at load time. Streaming, active inference buffers and other GPU applications share the budget. Check the [memory estimates](../app/hw.py) and [runtime warnings](../app/vram_watch.py). If memory is tight, try Index 2B first, then turn off the extra refinement pass if needed.
+**Start with the PC you have.** Standard mode works without a dedicated graphics card. For a new customer service station, a good starting point is a six-core PC, 16 GB of system RAM, an SSD and two ordinary USB microphones. Add an 8 GB graphics card if you want automatic language detection and speaker filtering.
+
+These are practical targets for the v0.1.0 preview. Performance depends on the driver, background apps, speech and microphone placement.
+
+| Component | Recommended setup |
+| --- | --- |
+| Operating system | Windows 11 x64 with the Microsoft Edge WebView2 Runtime. Keep the graphics driver up to date. |
+| Processor | A modern x86-64 CPU with AVX2, preferably 6 cores and 12 threads. Examples include the [Intel Core i5-12400](https://www.intel.com/content/www/us/en/products/sku/134586/intel-core-i512400-processor-18m-cache-up-to-4-40-ghz/specifications.html) and [AMD Ryzen 5 5600G](https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-5000-series/amd-ryzen-5-5600g.html). Try an existing 4-core, 8-thread PC with short exchanges first. |
+| System RAM | 16 GB for everyday use. Consider 32 GB if the PC also runs booking, sales or other business software. With 8 GB, you can try Standard mode. Memory pressure may delay replies or prevent models from loading. |
+| Storage | Allow 20 GB of free SSD space for setup, extraction and one translation model. Allow 30 GB if you plan to keep several models. The ZIP is a launcher package. The initial downloads are much larger. |
+| Microphones | Standard requires two distinct inputs. Performance can also use one shared input. For hybrid recognition, use two ordinary microphones, one near each speaker. |
+| Display | One shared 1920 × 1080 screen or larger helps both people read the two columns. |
+| Internet | Needed to install components and download models. Once installed, the conversation runs locally. |
+
+## Budget graphics cards
+
+For a used or refurbished PC, check the **exact desktop model and dedicated video memory**. The same name can cover different cards. Check the case, power supply and power connectors before buying. Prices vary by region.
+
+**If buying a card**, compare an RTX 2060 SUPER 8 GB and a Radeon RX 6600 8 GB first. At similar prices, the RTX card can move more of the voice processing off the CPU in this version. For a compact office PC, the [70 W RTX 3050 6 GB](https://www.nvidia.com/en-in/geforce/news/rtx-3050-6gb-out-now/) is worth considering. Look for the 12 GB RTX 3060 if you want the larger 7B translator.
+
+| Card | VRAM | Suggested use in Local STAFF |
+| --- | --- | --- |
+| [GeForce GTX 1660 SUPER](https://www.nvidia.com/content/nvidiaGDC/my/en_MY/geforce/graphics-cards/gtx-1660-super.html) or [RTX 2060](https://www.nvidia.com/en-gb/geforce/graphics-cards/rtx-2060/) | 6 GB | Entry-level CUDA option. Start with GPU speech recognition and Index 2B. Speaker tracking and voice matching normally stay on the CPU. |
+| [GeForce RTX 3050](https://www.nvidia.com/en-us/geforce/graphics-cards/30-series/rtx-3050/) | 6 or 8 GB | The 6 GB edition follows the smaller CUDA profile. The 8 GB edition has more room for speaker processing. |
+| [GeForce RTX 2060 SUPER](https://www.nvidia.com/content/nvidiaGDC/gb/en_GB/geforce/graphics-cards/rtx-2060-super.html) or [RTX 3060 Ti](https://www.nvidia.com/en-us/geforce/graphics-cards/30-series/rtx-3060-3060ti/) | 8 GB | Balanced CUDA setup. With enough free VRAM, Index 2B, hybrid recognition, speaker tracking and voice matching can all run on the GPU. |
+| [Radeon RX 6600](https://www.amd.com/en/products/graphics/desktops/radeon/6000-series/amd-radeon-rx-6600.html) or [RX 5700 XT](https://www.amd.com/en/support/downloads/drivers.html/graphics/radeon-rx/radeon-rx-5000-series/amd-radeon-rx-5700-xt.html) | 8 GB | Vulkan can run recognition and Index 2B. Plan for speaker processing on the CPU. Prefer the RX 6600 if prices are close. |
+| [GeForce RTX 3060](https://www.nvidia.com/en-us/geforce/graphics-cards/30-series/rtx-3060-3060ti/) | 12 GB edition | More room for Hy-MT2 7B and hybrid recognition. The 8 GB edition follows the smaller profile. |
+
+**Already have an older card?** Try these before upgrading.
+
+- **[GeForce GTX 1070, 8 GB](https://www.nvidia.com/en-us/geforce/news/geforce-gtx-1070/)** — start with the default device selection and Index 2B. The [speech backend](../app/asr_nemotron.py) in this release requires compute capability 7.5 or newer for CUDA. The GTX 1070 is [6.1](https://developer.nvidia.com/cuda/gpus/legacy), so recognition needs a working Vulkan path or the CPU. Translation selects its backend separately.
+- **[Radeon RX 5600 or RX 5600 XT, 6 GB](https://ir.amd.com/news-events/press-releases/detail/925/amd-unveils-four-new-desktop-and-mobile-gpus-including-amd-radeon-rx-5600-series-ultimate-1080p-gaming-breath-taking-visuals-and-game-changing-software-features)** — try Vulkan recognition with Index 2B on the CPU. With 5.4 GiB available, the default plan leaves translation and speaker processing on the CPU. A fast processor still matters.
+
+### How to check your own PC
+
+These examples use [the v0.1.0 planner](../app/hw.py) and vendor specifications. We tested 12 simulated card configurations at seven memory budgets each. The device choices assume working drivers, supported backends and about 90% of VRAM available. Actual speeds and compatibility on individual cards still need a local test.
+
+1. **Start with defaults.** Use Standard on integrated graphics. For Performance on a smaller dedicated card, begin with Index 2B. Check which devices the app actually selected after loading.
+2. **Try a full conversation.** Keep your normal work apps open. Take turns for a few minutes, including a long answer. Compare the memory estimate with dedicated GPU memory in Windows Task Manager. Recognition buffers can grow after the first words.
+3. **If a memory warning appears**, close other GPU-heavy apps, switch to Index 2B, then turn off **Refine text as people speak** if needed. Retest before serving customers. If acceleration fails, Standard mode uses two inputs and manual language selection.
+
+The [CPU planner](../app/cpu_runtime.py) accounts for physical cores and Windows efficiency classes. The [memory planner](../app/hw.py) budgets for active inference and reserves headroom. The [live monitor](../app/vram_watch.py) can warn when memory comes under pressure.
 
 ## Trust and limitations
 
