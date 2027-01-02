@@ -51,6 +51,16 @@ def available():
 def _audio(x):
     return np.ascontiguousarray(x, dtype=np.float32)
 
+def load_detector(store, threads):
+    """Read the same pinned TinyLID and VAD files for either speech engine."""
+    if not available():
+        raise RuntimeError("TinyLID requires the current Local STAFF audio extension")
+    store = store or model_trust.models()
+    directory = store.path(MODEL_ID).parent
+    store.verify(MODEL_ID, directory, directory=True)
+    return core.TinyLid(directory / "tinylid.bin", directory / "silero_vad.onnx",
+                        max(1, min(int(threads or 1), 3)))
+
 class TinyASR:
     """TinyLID supplies language evidence, TinyASR supplies independent token evidence."""
 
@@ -65,10 +75,9 @@ class TinyASR:
             raise RuntimeError("TinyASR requires the current Local STAFF audio extension")
         self.store = store or model_trust.models()
         self.model_dir = self.store.path(MODEL_ID).parent
-        self.store.verify(MODEL_ID, self.model_dir, directory=True)
         self.vad = self.model_dir / "silero_vad.onnx"
         self.threads = max(1, min(int(threads or 1), 4))
-        self._lid = core.TinyLid(self.model_dir / "tinylid.bin", self.vad, self.threads)
+        self._lid = load_detector(self.store, self.threads)
         self.lock = threading.Lock()
         self._cache_guard = threading.Lock()
         self._cache = OrderedDict()

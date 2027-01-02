@@ -182,7 +182,7 @@ class State:
         if "mt_idx2b" not in required:
             return None
         missing = {r["id"] for r in self.rows if r["status"] not in ("ok", "skip")}
-        if not missing.intersection({"langid", "titanet", "titanet_notice", "diar"}):
+        if not missing.intersection({"titanet", "titanet_notice", "diar"}):
             return None
         pending = [r for r in self.rows if r["id"] in required and r["status"] != "ok"]
         # A fresh machine, a broken Python or a missing ASR still need the installer.

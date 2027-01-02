@@ -32,7 +32,9 @@ data = t.manifest(ROOT)
 assert t.read_catalog(ROOT / "app/win-wheels.json", t.WHEELS_SHA256)
 assets = [r for r in data["artifacts"] if any(
     f["path"].startswith("models/") and not f.get("copy") for f in r.get("files", []))]
-assert len(assets) == 9 and set(t.PROVIDERS) == {a["id"] for a in assets}
+approved = {"asr_nemotron", "asr_tiny", "diar", "titanet", "silero",
+            "mt_idx2b", "mt_idx9b", "mt_hymt7b"}
+assert len(assets) == len(approved) and set(t.PROVIDERS) == {a["id"] for a in assets} == approved
 tiny = next(a for a in assets if a["id"] == "asr_tiny")
 assert tiny["tier"] == "required" and not tiny.get("settings_only")
 assert set(tiny["profiles"]) == {"standard", "cpu"}

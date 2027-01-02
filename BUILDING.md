@@ -1,4 +1,4 @@
-# Build Local STAFF 0.1.5 on Windows x64
+# Build Local STAFF 0.1.6 on Windows x64
 
 Use a new, short, writable local path and a standard account. Keep your
 development checkout separate from any installed copy. Run the commands in

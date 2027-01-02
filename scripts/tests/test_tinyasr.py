@@ -12,6 +12,38 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from app import acengine as ac, asr_tiny as tiny, model_trust, mt, server as s, tiny_languages as lang
 
 
+def performance_detector():
+    """Both GPU and CPU placement use the installed detector without a second download."""
+    from app.asr_nemotron import NemotronASR
+    store = Mock()
+    store.path.return_value = Path("models/asr-tinyasr/tinylid.bin")
+    audio = np.ones(24000, dtype=np.float32)
+    with patch.object(tiny, "core", Mock()) as core:
+        detector = core.TinyLid.return_value
+        detector.ranked.return_value = [("gu", .97), ("ru", .91), ("ja", .08)]
+        for dev in ("cpu", "gpu"):
+            engine = NemotronASR.__new__(NemotronASR)
+            engine.available, engine.device = True, dev
+            engine.lock, engine._lid = threading.RLock(), None
+            engine._trust, engine.threads = store, 4
+            engine.lid_enabled = False
+            assert engine.detect_topk(audio) == [] and engine._lid is None
+            engine.lid_enabled = True
+            assert not engine.detect_topk(audio, [])
+            assert engine.detect(audio, ("ru", "ja")) == ("ru", .91)
+            assert engine.detect_topk(audio, ("ru", "ja")) == [("ru", .91), ("ja", .08)]
+            assert detector.ranked.call_args.args[1] == ["ru", "ja"]
+            assert engine.detect(audio[:1000]) == ("", 0.)
+            assert engine.device == dev and engine._lid is detector
+        assert core.TinyLid.call_count == 2
+        assert core.TinyModel.call_count == 0
+        assert store.verify.call_count == 2
+        store.verify.assert_called_with(tiny.MODEL_ID, store.path.return_value.parent, directory=True)
+    catalog = model_trust.manifest(s.ROOT)
+    speech = {r["id"] for r in catalog["artifacts"] if r.get("group") == "asr" and r["kind"] == "files"}
+    assert speech == {"asr_nemotron", "asr_tiny"}, speech
+
+
 def catalog():
     assert not s.text_garbage("မြန်မာနိုင်ငံတွင်") and s.text_garbage("!?" * 8)
     assert s.text_garbage("\u1031" * 7)
@@ -718,6 +750,7 @@ def session(engine):
 
 if __name__ == "__main__":
     catalog()
+    performance_detector()
     translations()
     revisions()
     order_settings()

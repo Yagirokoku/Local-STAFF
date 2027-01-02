@@ -90,13 +90,6 @@ class ModelDownloads:
             if not entry["exists"]:
                 entry["sources"] = [src for row in rows if (src := model_trust.provider(row))]
                 entry["download_bytes"] = sum(r["size"] for r in rows if r.get("size"))
-            # A CPU-only installation intentionally omits automatic language ID.
-            # Offer that dependency only in the performance preset.
-            if key == "asr_nemotron" and "langid" in self.rows:
-                lid = self.rows["langid"]
-                if not all(integrity.check_expect(f, self.root)[0] for f in lid["files"] if not f.get("copy")):
-                    entry["langid_bytes"] = lid["size"]
-                    entry["langid_source"] = model_trust.provider(lid)
         return catalog
 
     def snapshot(self):
@@ -127,8 +120,6 @@ class ModelDownloads:
             if key not in BUNDLES or not entry or (key == "asr_tiny" and not cpu):
                 return 404
             keys = () if entry["exists"] else BUNDLES[key]
-            if key == "asr_nemotron" and not cpu and entry.get("langid_bytes"):
-                keys += ("langid",)
             if not keys or (not entry["exists"] and not entry.get("download_bytes")):
                 return 404
             self.stop = {"stop": False}
@@ -182,8 +173,7 @@ class ModelDownloads:
             result = dl.run_installs(rows, list(keys), self.root, report, self.stop)
             if all(result.get(r["id"], {}).get("ok") for r in rows):
                 catalog = self.refresh()
-                if any(e["id"] == key and e["exists"] and
-                       ("langid" not in keys or not e.get("langid_bytes")) for e in catalog):
+                if any(e["id"] == key and e["exists"] for e in catalog):
                     self._publish("ready", total, catalog=catalog)
                     return
             self._publish("cancelled" if self.stop["stop"] else "error", reason="download")

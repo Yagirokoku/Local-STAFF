@@ -119,7 +119,8 @@ The [model catalog](licenses/README.md) identifies the original developers, conv
 | Task | Model | Use |
 | --- | --- | --- |
 | Find speech | Silero VAD, ONNX | Detect speech activity |
-| Transcribe and detect language on CPU | TinyASR and TinyLID | Standard mode default, 73 languages, live corrections and first-turn detection |
+| Transcribe on CPU | TinyASR | Standard mode default, 73 languages, live corrections and a final check |
+| Detect language on CPU | TinyLID, included with TinyASR | Identify the visitor’s language with TinyASR and with Nemotron in Performance mode |
 | Transcribe | NVIDIA Nemotron 3.5 ASR 0.6B, GGUF Q8_0 | 17 languages, optional GPU hybrid recognition in Performance mode or manual language selection in Standard mode |
 | Track speaker changes | NVIDIA Nemotron 3 Diarization, ONNX | Estimate when speakers change or overlap |
 | Match a voice | NVIDIA TitaNet-Large, ONNX | Compare a segment with a session voice profile |
@@ -138,7 +139,7 @@ When the GPU translation option for joining phrases is enabled, a short pause fo
 
 **Start with the PC you have.** Standard mode works without a dedicated graphics card. For a new customer service station, a good starting point is a six-core PC, 16 GB of system RAM, an SSD and two ordinary USB microphones. TinyASR already detects the customer’s language on the CPU. Consider a supported 8 GB graphics card for speaker filtering, hybrid Nemotron recognition or larger translation models.
 
-These are practical targets for the v0.1.5 preview. Performance depends on the driver, background apps, speech and microphone placement.
+These are practical targets for the v0.1.6 preview. Performance depends on the driver, background apps, speech and microphone placement.
 
 | Component | Recommended setup |
 | --- | --- |

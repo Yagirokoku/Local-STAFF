@@ -1,6 +1,6 @@
 {
  "manifest_version": 1,
- "app_version_hint": "0.1.5",
+ "app_version_hint": "0.1.6",
  "generated_by": "scripts/make_manifest.py",
  "boot_port": 8755,
  "python": {
@@ -537,9 +537,9 @@
     "en": "TinyASR and TinyLID"
    },
    "desc": {
-    "ja": "通常モードで音声認識と自動言語判定を使用します。",
-    "ru": "Потоковое распознавание и определение языка в обычном режиме.",
-    "en": "Live speech recognition and language detection in normal mode."
+    "ja": "音声認識と両モードでの言語の自動判定に使用します。",
+    "ru": "Потоковое распознавание и определение языка в обоих режимах.",
+    "en": "Live speech recognition and language detection for both modes."
    },
    "license": {
     "id": "apache-2.0",
@@ -1522,90 +1522,6 @@
    "mirrors": [
     "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/models/tinylid.bin.gz",
     "https://api.github.com/repos/dkaraush/tinyasr/git/blobs/80dfd7679551ab9c2e8e4319e77810aeadea3dd8"
-   ],
-   "sha256": null,
-   "head": null,
-   "tail": null
-  },
-  {
-   "id": "langid",
-   "kind": "files",
-   "tier": "required",
-   "group": "asr",
-   "name": {
-    "ja": "VoxLingua107（言語判定）",
-    "ru": "VoxLingua107 (определение языка)",
-    "en": "VoxLingua107 (language identification)"
-   },
-   "desc": {
-    "ja": "約85 MB。107言語、Nemotronの自動判定に必要",
-    "ru": "~85 МБ; 107 языков, нужен для авто-определения языка Nemotron",
-    "en": "~85 MB; 107 languages, needed by Nemotron auto-detect"
-   },
-   "license": {
-    "id": "apache-2.0",
-    "label": "Apache-2.0",
-    "url": "https://www.apache.org/licenses/LICENSE-2.0",
-    "attribution": "SpeechBrain (VoxLingua107), handy-computer (GGUF)"
-   },
-   "source": "huggingface.co/handy-computer/lang-id-voxlingua107-ecapa-gguf",
-   "files": [
-    {
-     "path": "models/langid/lang-id-voxlingua107-ecapa-F32.gguf",
-     "url": [
-      "https://huggingface.co/handy-computer/lang-id-voxlingua107-ecapa-gguf/resolve/e59f0f3847e77723b7d58447ef9456fa0c7e9436/lang-id-voxlingua107-ecapa-F32.gguf"
-     ],
-     "size": 84993184,
-     "sha256": "d0420e485112ca05e31aa06e1615556102083a9725e89b55a1f0963c0c0ead66",
-     "head": "c09be0cb94210aeda8020b4a894c9a03b9bb2b9827d4873714cf5e79d756e30f",
-     "tail": "88c93ebc031f48a6f9d9b58ce8ddde3db713ae6553a44e5eefde0d753c090f4b"
-    },
-    {
-     "path": "models/langid/LICENSE.Apache-2.0",
-     "copy": "docs/licenses/APACHE-2.0.txt",
-     "size": 11358,
-     "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-     "head": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-     "tail": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
-    },
-    {
-     "path": "models/langid/NOTICE.txt",
-     "copy": "docs/licenses/langid_NOTICE.txt",
-     "size": 389,
-     "sha256": "1a7a8193737690a896a21f8e2972b01e0d79af5fd8bf9cda74cb58e5449bb42c",
-     "head": "1a7a8193737690a896a21f8e2972b01e0d79af5fd8bf9cda74cb58e5449bb42c",
-     "tail": "1a7a8193737690a896a21f8e2972b01e0d79af5fd8bf9cda74cb58e5449bb42c"
-    }
-   ],
-   "expect": [
-    {
-     "path": "models/langid/lang-id-voxlingua107-ecapa-F32.gguf",
-     "size": 84993184,
-     "sha256": "d0420e485112ca05e31aa06e1615556102083a9725e89b55a1f0963c0c0ead66",
-     "head": "c09be0cb94210aeda8020b4a894c9a03b9bb2b9827d4873714cf5e79d756e30f",
-     "tail": "88c93ebc031f48a6f9d9b58ce8ddde3db713ae6553a44e5eefde0d753c090f4b"
-    },
-    {
-     "path": "models/langid/LICENSE.Apache-2.0",
-     "size": 11358,
-     "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-     "head": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-     "tail": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
-    },
-    {
-     "path": "models/langid/NOTICE.txt",
-     "size": 389,
-     "sha256": "1a7a8193737690a896a21f8e2972b01e0d79af5fd8bf9cda74cb58e5449bb42c",
-     "head": "1a7a8193737690a896a21f8e2972b01e0d79af5fd8bf9cda74cb58e5449bb42c",
-     "tail": "1a7a8193737690a896a21f8e2972b01e0d79af5fd8bf9cda74cb58e5449bb42c"
-    }
-   ],
-   "profiles": [
-    "standard"
-   ],
-   "size": 85004931,
-   "mirrors": [
-    "https://huggingface.co/handy-computer/lang-id-voxlingua107-ecapa-gguf/resolve/e59f0f3847e77723b7d58447ef9456fa0c7e9436/lang-id-voxlingua107-ecapa-F32.gguf"
    ],
    "sha256": null,
    "head": null,

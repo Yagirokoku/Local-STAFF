@@ -20430,8 +20430,7 @@ def do_load(msg: dict):
     if new_mode == "standard" and EXEC_MODE == "cpu":
         # Keep a working CPU session until the performance files are available.
         voices = [e for e in CATALOG if e["kind"] == "vp"]
-        if ((voices and not any(e["exists"] for e in voices))
-                or any(e.get("langid_bytes") for e in CATALOG if e["kind"] == "asr")):
+        if voices and not any(e["exists"] for e in voices):
             notice("performance_missing")
             return
     if ((new_mode or EXEC_MODE) == "standard" and not NO_DIAR
@@ -20808,7 +20807,7 @@ def _verify_selection(msg: dict, cpu: bool):
         store.verify("asr_nemotron", ROOT / files.get("asr_nemotron", "models/asr-nemotron"), directory=True)
     store.verify("silero", ROOT / files["vad"])
     if not cpu:
-        store.verify("langid", ROOT / files.get("langid", "models/langid"), directory=True)
+        store.verify(asr_tiny.MODEL_ID, ROOT / "models/asr-tinyasr", directory=True)
         store.verify("titanet", ROOT / files["speaker"])
         if not NO_DIAR:
             store.verify("diar", DIAR_DIR, directory=True)
@@ -21082,7 +21081,6 @@ def _load_nemotron(m, msg, threads=0, lid=True):
     eng = None
     try:
         eng = NemotronASR(ROOT / m.get("asr_nemotron", "models/asr-nemotron"),
-                          ROOT / m.get("langid", "models/langid"),
                           log_fn=dlg_log,
                           device=dev,
                           domain_vocab=bool(cfg.get("domain_vocab", True)),

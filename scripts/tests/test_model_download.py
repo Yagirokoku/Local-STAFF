@@ -124,12 +124,12 @@ def scenario(root, base):
 
 
 def cpu_profile(root):
-    # A working CPU preset must not require or redownload the automatic language model.
+    # Reusing the installed recognizer must never start another download in either profile.
     items = []
-    for key in ("asr_nemotron", "silero", "langid"):
+    for key in ("asr_nemotron", "silero"):
         f = descriptor("models/" + key, body)
         items.append(dict(id=key, kind="files", files=[f], expect=[f], size=len(body)))
-        file = root / f["path"] if key != "langid" else root / "pack" / key
+        file = root / f["path"]
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_bytes(body)
     (root / "manifest.json").write_text(json.dumps(dict(artifacts=items)), "utf8")
@@ -138,10 +138,9 @@ def cpu_profile(root):
     service = md.ModelDownloads(root, refresh, lambda event: None, manifest=json.loads((root / "manifest.json").read_text("utf8")))
     before = refresh()
     assert before[0]["exists"] and "download_bytes" not in before[0]
-    assert before[0]["langid_bytes"] == len(body)
-    assert service.start(main, before, cpu=True) == 404
-    assert service.start(main, before) == 202
-    assert wait(service, "ready")["total"] == len(body)
+    for cpu in (True, False):
+        assert service.start(main, before, cpu=cpu) == 404
+        assert service.thread is None
     assert refresh() == [dict(id=main, exists=True)]
 
 

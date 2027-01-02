@@ -1620,7 +1620,7 @@ function shortName(it){
     const note = base.lastIndexOf(" (");
     return note > 0 && base.endsWith(")") ? base.slice(0,note) : base;
   }
-  const names = {libs:"g_libs", getpip:"setupTools", langid:"languageId", diar:"speakers",
+  const names = {libs:"g_libs", getpip:"setupTools", diar:"speakers",
     titanet:"voices", titanet_notice:"licenses", silero:"speechActivity", asr_nemotron:"g_asr"};
   const key = names[it.id];
   if (key) return T(key);

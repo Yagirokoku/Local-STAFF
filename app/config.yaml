@@ -11,7 +11,6 @@ models:
   llama_server: "runtime/llama/llama-server.exe"
   llama_server_vulkan: "runtime/llama-vulkan/llama-server.exe"
   asr_nemotron: "models/asr-nemotron"
-  langid: "models/langid"
   diar: "models/diar"
   speaker: "models/speaker/titanet_large.onnx"
   vp_models:

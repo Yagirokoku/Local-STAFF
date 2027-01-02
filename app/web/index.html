@@ -3428,7 +3428,7 @@ function send(o){ if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 
 
 
-const PAGE_VER = "0.1.5";
+const PAGE_VER = "0.1.6";
 $("verTag").textContent = PAGE_VER;
 function newerBuild(next, current){
   // Only compare three numeric release components. A legacy date is not a version.
@@ -4180,8 +4180,6 @@ function setStatus(m){
 function describeSources(el, key){
   const item = state.catalog?.find(e=>e.id===key);
   const sources = [...(item?.sources || [])];
-  if ((state.netMode || state.execMode) !== "cpu" && item?.langid_bytes && item.langid_source)
-    sources.push(item.langid_source);
   const groups = [...new Set(sources.map(s=>(s.publisher ? s.name+" · " : "")+s.author+(s.publisher ? " · "+T("sourceBy")+" — "+s.publisher : "")))];
   const hosts = [...new Set(sources.flatMap(s=>s.hosts))];
   el.hidden = !hosts.length;
@@ -4282,7 +4280,7 @@ async function requestFile(key, cancel=false){
   const item = state.catalog.find(x=>x.id===key);
   const cpu = (state.netMode || state.execMode) === "cpu";
   const start = {key, seq:old.seq, phase:"requesting",
-    total:(item?.download_bytes || 0) + (cpu ? 0 : item?.langid_bytes || 0)};
+    total:item?.download_bytes || 0};
   const req = new AbortController();
   fileJob.request = req;
   receiveDownload(cancel ? {...old,phase:"stopping"} : start, false, true);
@@ -4954,7 +4952,7 @@ function modelProblem(){
   if (!hasTranslator()) return T("noDisk") + (cpu ? " · Index 2B" : "");
   if (MODELS.asr.length && !$("asrModel").value){
     const asr = MODELS.asr[0];
-    return T("noDisk")+" · "+(!cpu && asr.exists && asr.langid_bytes ? T("languageId") : asr.name);
+    return T("noDisk")+" · "+asr.name;
   }
   if (!cpu && MODELS.vp.length && !$("vpSel").value)
     return T("noDisk") + " · " + MODELS.vp[0].name;
@@ -4966,8 +4964,7 @@ function syncModelChoices(normal){
   if (!state.catalog || !MODELS.mt.length) return;
   const mode = normal ? "cpu" : "standard";
   if (state.mtChoiceMode === mode) return;
-  const asr = MODELS.asr.filter(x => normal || !x.cpu_only).map(x=>!normal && x.langid_bytes ?
-    {...x,exists:false,download_bytes:(x.download_bytes || 0)+x.langid_bytes} : x);
+  const asr = MODELS.asr.filter(x => normal || !x.cpu_only);
   fillModelSel("asrModel", asr, normal && state.mtChoiceMode === "standard" ? preferredCpuAsr() : null);
   const list = normal ? MODELS.mt.filter(x => x.id === CPU_MT_ID) : MODELS.mt;
   fillModelSel("mtModel", list);

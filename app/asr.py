@@ -82,8 +82,7 @@ def _free_vram_uncached() -> float:
         return 0.0
     if total <= 0:
         return 0.0
-    held = (_dir_size_gb(_ROOT / "models" / "asr-nemotron") +
-            _dir_size_gb(_ROOT / "models" / "langid"))
+    held = _dir_size_gb(_ROOT / "models" / "asr-nemotron")
     return max(0.0, total - min(held, total))
 
 def _dir_size_gb(d: Path) -> float:

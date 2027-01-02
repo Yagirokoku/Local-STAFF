@@ -18,10 +18,9 @@ from .domainvocab import terms as domain_terms, configured_terms
 _ROOT = Path(__file__).resolve().parents[1]
 
 GGUF_NAME = "nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf"
-LID_NAME = "lang-id-voxlingua107-ecapa-F32.gguf"
 SR = 16000
 MIN_AUDIO = 1600
-MIN_LID = 8000
+MIN_LID = 8000                # Minimum evidence for an automatic language decision.
 
 TRUST_P = 0.86
 INLINE_TRUST_P = 0.95
@@ -225,20 +224,17 @@ class _Gate:
         return False
 
 class NemotronASR:
-    ""
+    """Nemotron speech recognizer with optional CPU TinyLID."""
 
     pinned = True
     domain_vocab = True
 
-    def __init__(self, model_dir=None, langid_dir=None, log_fn=None,
+    def __init__(self, model_dir=None, *, log_fn=None,
                  device="cpu", domain_vocab=True, lid=True, threads=0, terms_by_language=None, trust=None):
         self._trust = trust
-
         self.log = log_fn or (lambda msg: None)
         self.model_dir = Path(model_dir or _ROOT / "models" / "asr-nemotron")
-        self.langid_dir = Path(langid_dir or _ROOT / "models" / "langid")
         self.gguf_path = self.model_dir / GGUF_NAME
-        self.lid_path = self.langid_dir / LID_NAME
         self._want = normalize_want(device)   # cpu|gpu|igpu|vulkan|cuda (.215)
         guard = vk_env(self._want)
         for k, v in guard.items():
@@ -267,7 +263,6 @@ class NemotronASR:
         self._want_req = self._want
         self.fallback_reason = ""
         self.adapter = ""
-        self._lid_device = ""
         self._err = ""
 
         self._last_empty = ("", "", 0.0)
@@ -284,9 +279,7 @@ class NemotronASR:
         self._stream_checked = None
         self._preview_lock = self.lock
         self._sess = None
-        self._lid_model = None
-        self._lid_sess = None
-
+        self._lid = None
         self._dev_obj = None
 
         try:
@@ -409,7 +402,6 @@ class NemotronASR:
                 continue
             self._model, self._sess = model, sess
             self.device = dev.kind
-
             self._dev_obj = dev
             self.device_desc = str(dev.description or dev.name or "").strip()
             self.compute_type = f"{self.gguf_path.stem.split('-')[-1]}/{dev.kind}"
@@ -441,70 +433,24 @@ class NemotronASR:
         return False
 
     def _ensure_lid(self) -> bool:
-
-        if not getattr(self, "lid_enabled", True):
+        """Use the detector already bundled with TinyASR, irrespective of the ASR device."""
+        if not self.lid_enabled:
             return False
-        ""
-        if self._lid_sess is not None:
-            return True
-        tc = self._tc
-        if not self.lid_path.is_file():
-            self.log("nemotron: нет весов langid — авто-детект выключен")
-            return False
-        try:
-            pool = list(tc.backends())
-        except Exception:
-            pool = []
-        attempts = []
-
-        if self._dev_obj is not None and pool and not _polaris(self._dev_obj):
-            for d in pool:
-                if d is self._dev_obj:
-                    attempts.append(d)
-                    break
-            else:
-                for d in pool:
-                    if (d.kind == self._dev_obj.kind
-                            and str(getattr(d, "description", "") or "")
-                            == str(getattr(self._dev_obj, "description",
-                                                 "") or "")):
-                        attempts.append(d)
-                        break
-
-        if self._dev_obj is None or self._dev_obj.kind != "cpu":
-            for d in pool:
-                if d.device_type == "cpu":
-                    attempts.append(d)
-                    break
-        for dev in attempts:
-            model = None
-            try:
-                if getattr(self, "_trust", None):
-                    self._trust.verify("langid", self.lid_path)
-                model = tc.Model(self.lid_path, device=dev)
-                sess = model.langid_session()
-            except Exception as e:
-                try:
-                    if model is not None:
-                        model.close()
-                except Exception:
-                    pass
-                self._lid_device = ""
-                self.log(f"nemotron: загрузка langid на {dev.kind} не "
-                         f"удалась ({e}) — пробую следующее")
-                continue
-            self._lid_model, self._lid_sess = model, sess
-            self._lid_device = dev.kind
-            return True
-        return False
+        if self._lid is None:
+            from .asr_tiny import load_detector
+            self._lid = load_detector(self._trust, self.threads or 2)
+        return True
 
     def warm(self) -> bool:
-        ""
+        """Load the recognizer and, in Performance mode, the shared CPU language detector."""
         with self.lock:
-            ok = self._ensure()
-            if ok:
-                self._ensure_lid()
-            return ok
+            if not self._ensure():
+                return False
+            try:
+                return not self.lid_enabled or self._ensure_lid()
+            except Exception as exc:
+                self.log(f"TinyLID initialization failed ({type(exc).__name__})")
+                return False
 
     @staticmethod
     def _pcm(audio) -> np.ndarray:
@@ -759,7 +705,6 @@ class NemotronASR:
                     self.log(f"nemotron: язык «{code}» не в списке — молчим")
                     return self._mark_empty("no_lang", code, 0.0, None)
             else:
-
                 code, _p = self.detect(x, None)
                 if not code:
                     self.log("nemotron: язык не определён — молчим")
@@ -864,22 +809,17 @@ class NemotronASR:
             return self._detect_cands(x, allowed)[:max(1, k)]
 
     def _detect_cands(self, x: np.ndarray, allowed) -> list[tuple[str, float]]:
-        ""
-        codes = [c for c in (allowed or SUPPORTED) if isinstance(c, str) and c in LOCALE]
-        codes = [c for c in dict.fromkeys(codes)
-                 if self._lid_model.langid_label_index(c) is not None]
+        """Only use language codes that the selected decoder accepts."""
+        codes = list(dict.fromkeys(c for c in (SUPPORTED if allowed is None else allowed)
+                                   if isinstance(c, str) and c in LOCALE))
         if not codes:
             return []
         try:
-            res = self._lid_sess.run(x, allowed=codes)
-        except Exception as e:
-            self.log(f"nemotron: детект не удался ({e})")
+            return [(code, float(p)) for code, p in self._lid.ranked(x[:7 * SR], codes)
+                    if code in codes and 0 < p <= 1.]
+        except (RuntimeError, TypeError, ValueError) as exc:
+            self.log(f"TinyLID: {type(exc).__name__}")
             return []
-        out = []
-        for c in (res.candidates or []):
-            if c.code in codes:
-                out.append((c.code, float(c.p)))
-        return out
 
     def _detect_locked(self, x: np.ndarray, allowed) -> tuple[str, float]:
         ""
@@ -914,19 +854,18 @@ class NemotronASR:
         with self.lock:
             self.available = False
             self.release_preview()
-        for sess in (self._sess, self._lid_sess, getattr(self, "_cpu_counter", None)):
+        for sess in (self._sess, getattr(self, "_cpu_counter", None)):
             try:
                 if sess is not None:
                     sess.close()
             except Exception:
                 pass
-        for model in (self._model, self._lid_model):
-            try:
-                if model is not None:
-                    model.close()
-            except Exception:
-                pass
-        self._sess = self._lid_sess = self._model = self._lid_model = None
+        try:
+            if self._model is not None:
+                self._model.close()
+        except Exception:
+            pass
+        self._sess = self._model = self._lid = None
         self._cpu_threads = self._cpu_counter = None
         self._cpu_overlap = nullcontext
         self.available = False
