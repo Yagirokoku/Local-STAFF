@@ -16,12 +16,13 @@ import threading
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-MANIFEST_SHA256 = "eaeae6316406795fc17cdb05476ee1444b76d50688cb11aac8f1648d2e0813ff"
+MANIFEST_SHA256 = "f4ae2f60f956df84b37b5c12450ffe53a0ce72cf47ae4533aa405808d966eaa2"
 WHEELS_SHA256 = "375983ea5891a084a73c757614135e904852b7fd454429ca368e1339e3ed7904"
 
 # Original author, publisher of the specific files when different.
 PROVIDERS = {
     "asr_nemotron": ("NVIDIA", "handy-computer"),
+    "asr_tiny": ("Telegram, Silero Team", "TelegramMessenger / dkaraush"),
     "langid": ("SpeechBrain", "handy-computer"),
     "silero": ("Silero Team", "ONNX Community"),
     "diar": ("NVIDIA", "ONNX Community"),
@@ -63,6 +64,7 @@ def manifest(root: Path) -> dict:
 
 NAMES = {
     "asr_nemotron": "Nemotron 3.5 ASR 0.6B", "langid": "VoxLingua107 ECAPA",
+    "asr_tiny": "TinyASR + TinyLID",
     "silero": "Silero VAD", "diar": "Nemotron 3 Diarization", "titanet": "TitaNet-L",
     "mt_idx2b": "Index-Translate 2B", "mt_hymt7b": "Hy-MT2 7B", "mt_idx9b": "Index-Translate 9B",
 }

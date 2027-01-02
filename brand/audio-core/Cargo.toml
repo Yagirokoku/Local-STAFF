@@ -13,6 +13,7 @@ crate-type = ["cdylib"]
 numpy = "0.25"
 pyo3 = { version = "0.25", features = ["extension-module", "abi3-py311", "generate-import-lib"] }
 realfft = "3.5"
+tinyasr = { path = "vendor/tinyasr" }
 
 [profile.release]
 codegen-units = 1

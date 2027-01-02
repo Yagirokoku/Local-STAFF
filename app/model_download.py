@@ -15,6 +15,7 @@ BUNDLES = {
     "mt_hymt7b": ("mt_hymt7b",),
     "mt_idx9b": ("mt_idx9b",),
     "asr_nemotron": ("asr_nemotron", "silero"),
+    "asr_tiny": ("asr_tiny", "silero"),
     "diar": ("diar",),
     "titanet": ("titanet", "titanet_notice"),
 }
@@ -123,7 +124,7 @@ class ModelDownloads:
             if self.busy():
                 return 409
             entry = next((e for e in catalog if e["id"] == key), None)
-            if key not in BUNDLES or not entry:
+            if key not in BUNDLES or not entry or (key == "asr_tiny" and not cpu):
                 return 404
             keys = () if entry["exists"] else BUNDLES[key]
             if key == "asr_nemotron" and not cpu and entry.get("langid_bytes"):
@@ -159,11 +160,14 @@ class ModelDownloads:
             total = sum(r["size"] for r in rows)
             # Reusable files/partials need no second copy on the volume.
             need = 0
+            scratch = 0
             for row in rows:
                 for f in row["files"]:
                     dst = self.root / f["path"]
                     if integrity.check_expect(f, self.root)[0]:
                         continue
+                    if f.get("gzip"):
+                        scratch = max(scratch, *(a["size"] for a in f["gzip"]))
                     saved = 0
                     if not f.get("copy") and not (self.root / "pack" / dst.name).is_file():
                         part = dst.with_name(dst.name + ".part")
@@ -171,7 +175,7 @@ class ModelDownloads:
                         if not saved and prism.enabled():
                             saved = prism.saved_bytes(dst, f.get("url", []), f["size"])
                     need += f["size"] - (saved if 0 <= saved <= f["size"] else 0)
-            if shutil.disk_usage(self.root).free < need + (16 << 20):
+            if shutil.disk_usage(self.root).free < need + scratch + (16 << 20):
                 self._publish("error", reason="space")
                 return
             report = _Report(self._publish)

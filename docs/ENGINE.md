@@ -4,22 +4,46 @@
 
 Imagine a customer asks, “When can I pick up my order?” Before translating, the app has to do three things. It needs a clear stretch of audio, a language to listen for and a decision about which person spoke. Those decisions can change at different times. That is why a sentence can appear as a draft and then change when the person pauses.
 
+ASR means *automatic speech recognition*. Choose [TinyASR on the CPU](#how-does-tinyasr-work-on-the-cpu) for the full language list or [Nemotron in Performance mode](#why-hybrid-speech-recognition) for voice filtering and optional hybrid recognition.
+
 ## Follow one turn
 
 | Stage | What happens | Start reading here |
 | --- | --- | --- |
 | Capture | Windows delivers audio blocks. The app timestamps them and keeps a bounded history of each input. | [Audio input](../app/audio.py), [Windows endpoints](../app/win_endpoints.py) |
 | Find speech | Voice activity detection separates possible speech from silence. With two microphones the app compares corresponding time windows. | [VAD](../app/vad.py), [PairEngine](../app/acengine.py) |
-| Read the words | The speech recognizer can show provisional text. A final read can revisit a phrase ending or a disputed word. | [NemotronASR](../app/asr_nemotron.py), [turn coordinator](../app/server.py) |
+| Read the words | The speech recognizer can show provisional text. A final read can revisit a phrase ending or a disputed word. | [TinyASR](../app/asr_tiny.py), [NemotronASR](../app/asr_nemotron.py), [turn coordinator](../app/server.py) |
 | Choose a column | The router weighs language, position and available speaker evidence. Staff speech must pass the staff language check. | [Language checks](../app/langlock.py), [speaker routing](../app/v2core.py) |
 | Translate | A local model translates the turn into the other person's language. A background pass can improve the displayed source sentence. | [Translation](../app/mt.py), [short continuations](../app/continuation.py) |
 | Display | The interface updates a bubble for that turn. When the session ends, outstanding work for it must no longer update the screen. | [UI](../app/web/index.html), [session logic](../app/server.py) |
 
 The Windows [launcher](../brand/launcher/launcher.cpp) starts the local components. The translation process uses llama.cpp on the loopback interface. The web interface talks to a local Python server. No cloud translation account is needed.
 
+## How does TinyASR work on the CPU?
+
+**Standard mode** pairs TinyASR with Index 2B by default. The 73 spoken languages are the ones enabled for both recognition and translation. The installer downloads 37 speech packs and the TinyLID language detector. The recognizer keeps at most two speech packs in its in-memory cache. The 22 interface languages are a separate setting.
+
+The [TinyASR adapter](../app/asr_tiny.py) sends audio to a [Rust worker](../brand/audio-core/src/tiny.rs). While someone speaks, the recognizer revises provisional text in the same bubble. It checks the complete audio for the final text. The translator can then work on that text without translating every partial revision. Standard mode uses the full streaming correction path.
+
+### How the first language is chosen
+
+The staff member selects their own language. In Auto, TinyLID considers [73 spoken languages](../app/tiny_languages.py) for the first visitor turn. The default customer list roughly follows worldwide speaker counts, including second-language speakers. It uses the [2026 Ethnologue summary](https://www.orioles.it/materiali/Ethnologue_L1_L2.pdf) for the largest languages and approximate estimates for the rest. Reorder it before Start with the drag handles or Alt + Up, Down, Home or End.
+
+Each installation stores the operator's preferred order in `runtime/customer-order.json`. The file contains only language codes, including languages hidden when you switch engines. Suggestions and automatic detections never change this order.
+
+TinyASR only uses this preference if the ordinary first-turn checks were inconclusive. The weight decreases with each row. The raw and smoothed signals must agree, and a check emphasizing the higher frequencies must confirm their choice. Consistent evidence over more voiced speech can reduce the required score. The decoder still needs a strong transcript. A clear result, the staff language and a manually selected pair are unaffected. Nemotron uses the order for the menu only.
+
+If the evidence is weak, the menu can temporarily put up to three candidates at the top. A clear reading from the other microphone can help rank these choices, but it cannot set the visitor’s language by itself. The operator can still pick any supported language. TinyASR can retry one eligible first utterance in memory when a language is selected within 30 seconds. A new turn, an audio gap or Stop discards that pending clip. Once a language is confirmed or selected, the recognizer considers only the chosen pair until Stop.
+
+### How both inputs help
+
+When a language reading is uncertain, Local STAFF can compare the same speech interval on both microphones. It learns how each speaker normally sounds across the two inputs, so the louder microphone need not be the closer one. TinyLID must confirm a change within the selected pair before the final transcription. For a long turn, both recordings must also support the language near the end. The check skips gaps and unreliable timing. It does not create a voiceprint or change the selected languages. If one person interrupts the other, a sustained change in microphone levels can trigger a check for two different languages. When both checks pass, the app can keep the end of one turn and the start of the next from different microphones. Strong overlap can still hide words.
+
 ## Why hybrid speech recognition?
 
-ASR means *automatic speech recognition*. Imagine a visitor asking, “Can I pick it up on … **Friday afternoon**?” The streaming recognizer can show the first words during the pause. The ordinary recognizer can listen to a longer stretch of the same audio. Local STAFF compares their readings before sending the final text for translation.
+**Performance mode** uses NVIDIA Nemotron for 17 spoken languages. Its optional hybrid recognizer compares two readings. Standard mode also offers Nemotron on the CPU with manual language selection and a single recognition path.
+
+Imagine a visitor asking, “Can I pick it up on … **Friday afternoon**?” The streaming recognizer can show the first words during the pause. The ordinary recognizer can listen to a longer stretch of the same audio. Local STAFF compares their readings before sending the final text for translation.
 
 ### Two ways to read the same speech
 
@@ -31,8 +55,6 @@ Both paths use the **same Nemotron ASR model**. Each follows the current speaker
 | Streaming recognition | Processes small batches as they arrive. Provides a draft, a stable portion of the text and timing information that can help recover a missed word. |
 
 To use hybrid ASR, select **Performance**, **two ordinary microphones**, GPU speech recognition (CUDA or Vulkan) and **Refine text as people speak**. With enough GPU memory, a second session can stream in parallel. On eligible devices with less free memory, the two paths can take turns using one session. A slow or unavailable stream can be dropped while ordinary recognition continues.
-
-**Standard mode** uses one CPU recognizer. It can display early text from that recognizer without running a second decoding session.
 
 ### What happens when the readings disagree?
 
@@ -54,7 +76,7 @@ A quiet visitor close to a low-gain microphone may still sound louder on a more 
 * **Speaker.** A microphone choice alone cannot establish a person's identity or teach the voice profile. Language checks and, in Performance mode, speaker changes and optional voice matching contribute independent evidence. A voice match is a filter for the conversation, never a credential.
 * **Limits.** Loud music, automatic gain changes, echoes and two people speaking over each other can still confuse the system. Separate the microphones and ask people to take turns. Use the cardioid profile only with a directional pair aimed at the two speakers.
 
-With automatic language detection, the visitor speaks first. A usable opening sets the visitor's language. The operator can correct a wrong choice. In Standard mode both languages are chosen manually before the conversation starts.
+With automatic detection, the visitor speaks first. In Performance mode the operator can change a detected language during a conversation. In Standard mode Nemotron requires a manual selection before Start. TinyASR supports either manual selection or first-turn detection.
 
 ## What runs in Rust?
 
@@ -83,11 +105,12 @@ The server checks the proposed change against speaker, language and meaning cons
 | [meter.rs](../brand/audio-core/src/meter.rs), [physical.rs](../brand/audio-core/src/physical.rs) | Signal levels, drift statistics, direction and confidence for microphone pairs |
 | [gate.rs](../brand/audio-core/src/gate.rs) | Optional noise reduction using a short history of the signal spectrum |
 | [turn.rs](../brand/audio-core/src/turn.rs), [scan.rs](../brand/audio-core/src/scan.rs) | Buffered speech for a turn and scanning the other input for missed speech |
+| [tiny.rs](../brand/audio-core/src/tiny.rs) | TinyLID language scores, streaming recognition and final transcription with TinyASR |
 | [jobs.rs](../brand/audio-core/src/jobs.rs) | Translation job queue |
 
 [The Python adapter](../app/audio_core.py) checks the extension's binary interface before use. The separate [Rust download helper](../brand/prism-helper/src) uses Prism to download components and models. It does not process conversations.
 
-To reproduce the checks without recording a conversation, follow the [Windows build instructions](../BUILDING.md). The tests cover [token alignment and missing words](../scripts/tests/test_hybrid_native.py), [numbers, pauses and repeated phrases](../scripts/tests/test_hybrid_prefix.py) and [names in mixed scripts](../scripts/tests/test_inline_id.py).
+To reproduce the checks without recording a conversation, follow the [Windows build instructions](../BUILDING.md). The tests cover [CPU recognition and language selection](../scripts/tests/test_tinyasr.py), [TinyASR installation](../scripts/tests/test_tiny_download.py), [token alignment and missing words](../scripts/tests/test_hybrid_native.py), [numbers, pauses and repeated phrases](../scripts/tests/test_hybrid_prefix.py) and [names in mixed scripts](../scripts/tests/test_inline_id.py).
 
 ## Which models are used?
 
@@ -96,8 +119,9 @@ The [model catalog](licenses/README.md) identifies the original developers, conv
 | Task | Model | Use |
 | --- | --- | --- |
 | Find speech | Silero VAD, ONNX | Detect speech activity |
-| Transcribe | NVIDIA Nemotron 3.5 ASR 0.6B, GGUF Q8_0 | Ordinary recognition and optional streaming |
-| Detect language | SpeechBrain VoxLingua107 ECAPA, GGUF | Help identify a visitor's language from speech |
+| Transcribe and detect language on CPU | TinyASR and TinyLID | Standard mode default, 73 languages, live corrections and first-turn detection |
+| Transcribe | NVIDIA Nemotron 3.5 ASR 0.6B, GGUF Q8_0 | 17 languages, optional GPU hybrid recognition in Performance mode or manual language selection in Standard mode |
+| Detect language | SpeechBrain VoxLingua107 ECAPA, GGUF | Help identify a visitor's language in Performance mode |
 | Track speaker changes | NVIDIA Nemotron 3 Diarization, ONNX | Estimate when speakers change or overlap |
 | Match a voice | NVIDIA TitaNet-Large, ONNX | Compare a segment with a session voice profile |
 | Translate | Index-Translate 2B, GGUF Q4_K_M | Standard mode and smaller GPU configurations |
@@ -113,9 +137,9 @@ When the GPU translation option for joining phrases is enabled, a short pause fo
 
 ## Recommended system requirements
 
-**Start with the PC you have.** Standard mode works without a dedicated graphics card. For a new customer service station, a good starting point is a six-core PC, 16 GB of system RAM, an SSD and two ordinary USB microphones. Add an 8 GB graphics card if you want automatic language detection and speaker filtering.
+**Start with the PC you have.** Standard mode works without a dedicated graphics card. For a new customer service station, a good starting point is a six-core PC, 16 GB of system RAM, an SSD and two ordinary USB microphones. TinyASR already detects the customer’s language on the CPU. Consider a supported 8 GB graphics card for speaker filtering, hybrid Nemotron recognition or larger translation models.
 
-These are practical targets for the v0.1.1 preview. Performance depends on the driver, background apps, speech and microphone placement.
+These are practical targets for the v0.1.5 preview. Performance depends on the driver, background apps, speech and microphone placement.
 
 | Component | Recommended setup |
 | --- | --- |
@@ -152,7 +176,7 @@ These examples use [the hardware planner](../app/hw.py) and vendor specification
 
 1. **Start with defaults.** Use Standard on integrated graphics. For Performance on a smaller dedicated card, begin with Index 2B. Check which devices the app actually selected after loading.
 2. **Try a full conversation.** Keep your normal work apps open. Take turns for a few minutes, including a long answer. Compare the memory estimate with dedicated GPU memory in Windows Task Manager. Recognition buffers can grow after the first words.
-3. **If a memory warning appears**, close other GPU-heavy apps, switch to Index 2B, then turn off **Refine text as people speak** if needed. Retest before serving customers. If acceleration fails, Standard mode uses two inputs and manual language selection.
+3. **If a memory warning appears**, close other GPU-heavy apps, switch to Index 2B, then turn off **Refine text as people speak** if needed. Retest before serving customers. If acceleration fails, switch to Standard mode with two inputs. TinyASR can still detect the customer’s language automatically.
 
 The [CPU planner](../app/cpu_runtime.py) accounts for physical cores and Windows efficiency classes. The [memory planner](../app/hw.py) budgets for active inference and reserves headroom. The [live monitor](../app/vram_watch.py) can warn when memory comes under pressure.
 

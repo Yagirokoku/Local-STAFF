@@ -9,6 +9,7 @@ on:
       - 'brand/**'
       - 'scripts/check_windows_release.ps1'
       - 'scripts/tests/test_model_*.py'
+      - 'scripts/tests/test_tiny*.py'
       - 'VERSION'
   workflow_dispatch:
     inputs:
@@ -89,7 +90,7 @@ jobs:
           powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File brand/prism-helper/build.ps1
           powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File brand/audio-core/build.ps1
 
-      - name: Test the pinned installer and model integrity checks without model weights
+      - name: Check the installer, model integrity and TinyASR without model weights
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -98,6 +99,8 @@ jobs:
           & $py -B -X utf8 -c "from pathlib import Path; import sys; from app.downloader import pip_install; ok, detail = pip_install(Path(sys.executable),Path('requirements-lock.txt'), []); print(detail); sys.exit(0 if ok else 1)"
           & $py -B -X utf8 scripts/tests/test_model_trust.py
           & $py -B -X utf8 scripts/tests/test_model_download.py
+          & $py -B -X utf8 scripts/tests/test_tiny_download.py
+          & $py -B -X utf8 scripts/tests/test_tinyasr.py
 
       - name: Verify metadata and the Microsoft loader, and record hashes
         id: check

@@ -2109,6 +2109,121 @@ class PairEngine:
             dec, conf, code, _info = self._decide(self._span(a, b), a, b)
         return dec, conf, code
 
+    def language_side(self, start, probe_end, end, *, opening=False, verify_tail=False):
+        """Return an eligible input for a second language check, never a language."""
+        if (self.profile not in ("dual_omni", "dual_cardioid")
+                or not start < probe_end <= end or not self.sync_reliable(start, end)):
+            return None
+        with self._lock:
+            windows = self._span(start, end)
+            centers = self._centers()
+        if (any(w[k] for w in windows for k in (CLIPA, CLIPB, LOSSA, LOSSB, GAPA, GAPB))
+                or any(v["penalty_db"] for v in self.input_processing(probe_end).values())):
+            return None
+        good = self._good(windows)
+        prefix = [w for w in good if w[TMID] <= probe_end]
+        if len(prefix) < self.min_win:
+            return None
+        side, confidence, _ = self.evidence(start, probe_end)
+        if opening:
+            # Before learning either position, only permit a check of the
+            # configured visitor input. A clear staff-side onset vetoes it.
+            if centers or side == "a" or _middle([w[D] for w in prefix]) > self.iso_poor_db:
+                return None
+            return "b"
+        if set(centers) != {"staff", "client"}:
+            return None
+        isolation = self.isolation(start, probe_end)["code"]
+        if isolation not in ("weak", "single-voice", "penetration"):
+            # A missing correlation estimate is distinct from missing samples.
+            steady = isolation == "not-measured" and side and confidence >= .60
+            if not verify_tail or not (steady or isolation == "two-voices"):
+                return None
+        separation = abs(centers["staff"] - centers["client"])
+        if separation < 2 * max(self.rel_db, self.iso_poor_db):
+            return None
+        # Subtract the learned bias, including for unequal USB/analog gains
+        # and reversed input assignments. Reject a change of side in the tail.
+        center = sum(centers.values()) / 2
+        if verify_tail:
+            # With unequal gains the raw channels can look equally loud.
+            # Only admit an extra check with a measured position throughout.
+            if (len(good) - len(prefix) < self.min_win
+                    or any(v["penalty_db"] for v in self.input_processing(end).values())):
+                return None
+            relative = "a" if _middle([w[D] for w in good]) > center else "b"
+            if side and side != relative:
+                return None
+            side = relative
+        elif not side or confidence < .60:
+            return None
+        sign = 1 if side == "a" else -1
+        votes = [sign * (w[D] - center) for w in good]
+        front = votes if verify_tail else votes[:len(prefix)]
+        if (min(votes) < -self.rel_db
+                or sum(d >= self.rel_db for d in front) < max(.75, self.stab) * len(front)
+                or abs(_middle(front) - separation/2) > min(6., separation * .35)):
+            return None
+        return side
+
+    def handoff_sides(self, start, at, end):
+        """Require two sustained, opposing positions around a measured level change."""
+        if (self.profile not in ("dual_omni", "dual_cardioid")
+                or at-start < 2.5 or not 2.5 <= end-at <= 4.
+                or not self.sync_reliable(start, end)):
+            return None
+        with self._lock:
+            ws = self._span(start, end)
+        if (any(w[k] for w in ws for k in (CLIPA, CLIPB, GAPA, GAPB, LOSSA, LOSSB))
+                or any(v["penalty_db"] for v in self.input_processing(end).values())):
+            return None
+        # A directional microphone can suppress the far speaker completely.
+        # Use the same comparable levels as the profile's transition detector.
+        if self.profile == "dual_cardioid":
+            measured = self._voiced_deltas(ws)
+        else:
+            measured = [(w[TMID], w[D]) for w in self._good(ws)]
+        positions = []
+        for a, b in ((max(start, at-4.), at-.25), (at+.25, end)):
+            side, confidence, _ = self.evidence(a, b)
+            levels = [d for t, d in measured if a <= t <= b]
+            if not side or confidence < .60 or len(levels) < self.min_win:
+                return None
+            positions.append((side, _middle(levels)))
+        (old, left), (new, right) = positions
+        step = left - right if old == "a" else right - left
+        if old != new and step >= max(12., 2*self.dir_db):
+            return old, new
+        return None
+
+    @staticmethod
+    def handoff_edges(previous, reply, cut):
+        """Keep the previous voice fading on one mic while the reply starts on the other."""
+        if (previous.size != reply.size or previous.size % 512 or cut < 75
+                or previous.size//512 - cut < 75):
+            return None
+
+        def levels(pcm):
+            power = np.mean(pcm.reshape(-1, 512)**2, axis=1)
+            return 10*np.log10(np.convolve(power, np.full(5, .2), "same") + 1e-10)
+
+        # Each side is compared to its own level before and after the turn.
+        # Frames are 32 ms. Keep at most two seconds of overlapping speech.
+        a, b = levels(previous), levels(reply)
+        old = np.percentile(a[cut-72:cut-9], 65)
+        floor = np.median(a[-16:])
+        peak = np.percentile(b[cut+9:], 65)
+        quiet = np.median(b[cut-62:cut-18])
+        if not (old - floor >= 5. and peak - quiet >= 5.):
+            return None
+        last = np.flatnonzero(a[cut:cut+57] >= max(floor+4., old-9.))
+        first = np.flatnonzero(b[cut-14:cut+26] >= max(quiet+4., peak-10.))
+        if not first.size:
+            return None
+        end = cut + (int(last[-1]) if last.size else 0) + 6
+        start = min(cut, cut-14 + int(first[0]) - 4)
+        return min(end, start+62), start
+
     def _clean_pair_windows(self, t0, t1, minimum):
         """Comparable closed windows for a level step or voice-distance check."""
         with self._lock:
@@ -2261,17 +2376,36 @@ class PairEngine:
         a, b = (p - max(3*self.rel_db, dev + self.rel_db) for p, dev in zip(pen, spread))
         return sum(-b < w[D] < a for w in good) >= self.stab * len(good)
 
+    def _voiced_deltas(self, windows):
+        return [(w[TMID], w[LEVA] - w[LEVB]) for w in self._meas(windows)
+                if not (w[CLIPA] or w[CLIPB]) and None not in (w[LEVA], w[LEVB])
+                and max(w[VOA], w[VOB]) >= self.min_fr]
+
     def cardioid_transition(self, t0, t1):
+        if self.profile != "dual_cardioid":
+            return None
+        return self._voiced_transition(t0, t1)
+
+    def handoff_transition(self, t0, t1):
+        """Propose a time only. Handoff still requires two independent directions and languages."""
+        if self.profile == "dual_omni":
+            at = self.level_transition(t0, t1)
+            if at is not None:
+                return at
+        elif self.profile != "dual_cardioid":
+            return None
+        # An interruption can leave one marginal frame without a paired VAD
+        # measurement. Require contiguous audio even when only one VAD fired.
+        return self._voiced_transition(t0, t1)
+
+    def _voiced_transition(self, t0, t1):
         """Return only the transition time. Constant gain cancels in the step."""
-        if self.profile != "dual_cardioid" or t1 - t0 < 4*self.win_s:
+        if t1 - t0 < 4*self.win_s:
             return None
         with self._lock:
             if not self.sync_reliable(t0, t1):
                 return None
-            ws = self._meas(self._span(t0, t1))
-        levels = [(w[TMID], w[LEVA] - w[LEVB]) for w in ws
-                  if not (w[CLIPA] or w[CLIPB]) and None not in (w[LEVA], w[LEVB])
-                  and max(w[VOA], w[VOB]) >= self.min_fr]
+            levels = self._voiced_deltas(self._span(t0, t1))
         if len(levels) < 4 or t1 - levels[-1][0] > 2.5*self.win_s:
             return None
         first = float(np.median([v for _,v in levels[:3 if len(levels)>=6 else 2]]))

@@ -13,7 +13,7 @@ Leave out voice samples, conversations, keys, user names and unredacted logs.
   A checksum stored next to a compromised archive can also be replaced.
   Verify the publisher and compare hashes against an independently trusted
   release record. For example, in PowerShell run
-  `Get-ChildItem -File 'Local-STAFF-0.1.1-windows-x64*.zip' | Get-FileHash -Algorithm SHA256`.
+  `Get-ChildItem -File 'Local-STAFF-0.1.5-windows-x64*.zip' | Get-FileHash -Algorithm SHA256`.
 * Use an ordinary Windows account and a private, writable folder on a local drive.
   Keep Windows, WebView2, your graphics driver and antivirus updated.
   Do not run from a shared writable directory or grant exceptions to blocked files.
@@ -78,7 +78,10 @@ Network providers can see request metadata, including IP address and file path.
   GitHub and the listed Huawei Cloud and Aliyun mirrors.
 * Native inference engines come from GitHub releases. The optional Visual C++
   runtime comes from Microsoft. Review its separate installer.
-* Model sources are Hugging Face, ModelScope (.cn and .ai) and Handy.
+* Model sources include Hugging Face, ModelScope (.cn and .ai), Handy and
+  GitHub. TinyASR and TinyLID use Telegram Messenger’s Hugging Face repository
+  and a pinned copy from dkaraush/tinyasr on GitHub. Both paths must pass the
+  checks in the release catalog.
   Consult [model origins](docs/licenses/README.md), [manifest.json](manifest.json)
   and [win-wheels.json](app/win-wheels.json) for exact files and pins.
 * The model installer accepts only listed downloads. Prism and the built-in

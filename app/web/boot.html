@@ -273,7 +273,7 @@ const UI = {
     modeRow:"動作モード", mAuto:"自動", mStd:"高性能",
     mCpu:"標準",
     modeNoteStd:"音声を記憶し、お客様の言語を自動で判定します。",
-    modeNoteCpu:"マイクが2台必要です。お客様の言語を手動で選びます。音声は記憶しません。",
+    modeNoteCpu:"マイクが2台必要です。お客様の言語を73言語から自動判定します。声は記憶しません。",
     modeDet:"自動的に判定されました", cpuNot:"CPUモードでは不要",
     lowRam:"RAMが8GB未満：動作が遅くなります"
   },
@@ -315,7 +315,7 @@ const UI = {
     modeRow:"Режим работы", mAuto:"Авто", mStd:"Производительный",
     mCpu:"Обычный",
     modeNoteStd:"Программа запоминает голос и автоматически определяет язык клиента.",
-    modeNoteCpu:"Нужны два микрофона. Язык клиента выбирается вручную. Голос не запоминается.",
+    modeNoteCpu:"Два микрофона. Автоопределение языка клиента из 73 языков. Голоса не запоминаются.",
     modeDet:"определено автоматически", cpuNot:"не нужно в режиме CPU",
     lowRam:"RAM меньше 8 ГБ: программа будет работать медленнее"
   },
@@ -357,7 +357,7 @@ const UI = {
     modeRow:"Operating mode", mAuto:"Auto", mStd:"Performance",
     mCpu:"Standard",
     modeNoteStd:"The app remembers voices and detects the customer’s language automatically.",
-    modeNoteCpu:"Use two microphones and select the customer’s language manually. Voice memory is off.",
+    modeNoteCpu:"Two microphones. Automatic detection for 73 languages. Voice memory is off.",
     modeDet:"detected automatically", cpuNot:"not needed in CPU mode",
     lowRam:"Less than 8 GB of RAM: the program will run slower"
   },
@@ -398,7 +398,7 @@ const UI = {
     openCpu:"以标准模式打开", getCpu:"下载标准模式所需的文件",
     modeRow:"运行模式", mAuto:"自动", mStd:"性能", mCpu:"标准",
     modeNoteStd:"程序会记住声音并自动识别客户的语言。",
-    modeNoteCpu:"需要两个麦克风。请手动选择客户语言。此模式不记忆声音。",
+    modeNoteCpu:"需要两个麦克风。应用可从 73 种语言中自动识别客户的语言，不会记忆说话人的声音。",
     modeDet:"已自动检测", cpuNot:"CPU 模式下不需要",
     lowRam:"内存小于 8 GB：程序运行会变慢"
 
@@ -440,7 +440,7 @@ const UI = {
     openCpu:"표준 모드로 열기", getCpu:"표준 모드용 파일 다운로드",
     modeRow:"작동 모드", mAuto:"자동", mStd:"성능", mCpu:"표준",
     modeNoteStd:"목소리를 기억하고 고객의 언어를 자동으로 감지합니다.",
-    modeNoteCpu:"마이크 2개가 필요합니다. 고객 언어를 직접 선택하세요. 목소리는 기억하지 않습니다.",
+    modeNoteCpu:"마이크가 두 대 필요합니다. 73개 언어 중 고객의 언어를 자동으로 감지하며 목소리는 기억하지 않습니다.",
     modeDet:"자동으로 감지됨", cpuNot:"CPU 모드에서는 불필요",
     lowRam:"RAM이 8GB 미만: 프로그램이 느려집니다"
 
@@ -482,7 +482,7 @@ const UI = {
     openCpu:"Abrir en modo normal", getCpu:"Descargar para el modo normal",
     modeRow:"Modo de funcionamiento", mAuto:"Auto", mStd:"Rendimiento", mCpu:"Normal",
     modeNoteStd:"La aplicación recuerda las voces y detecta automáticamente el idioma del cliente.",
-    modeNoteCpu:"Se necesitan dos micrófonos. El idioma del cliente se elige a mano y no se memorizan las voces.",
+    modeNoteCpu:"Se necesitan dos micrófonos. La aplicación identifica el idioma del cliente entre 73 idiomas. No memoriza voces.",
     modeDet:"detectado automáticamente", cpuNot:"no necesario en modo CPU",
     lowRam:"Menos de 8 GB de RAM: el programa funcionará más lento"
 
@@ -524,7 +524,7 @@ const UI = {
     openCpu:"Ouvrir en mode standard", getCpu:"Télécharger pour le mode standard",
     modeRow:"Mode de fonctionnement", mAuto:"Auto", mStd:"Performance", mCpu:"Standard",
     modeNoteStd:"L’application mémorise les voix et détecte automatiquement la langue du client.",
-    modeNoteCpu:"Deux micros sont nécessaires. Choisissez la langue du client manuellement. Les voix ne sont pas mémorisées.",
+    modeNoteCpu:"Deux micros sont nécessaires. L’application détecte la langue du client parmi 73 langues. Elle ne mémorise pas les voix.",
     modeDet:"détecté automatiquement", cpuNot:"inutile en mode CPU",
     lowRam:"Moins de 8 Go de RAM : le programme sera plus lent"
 
@@ -566,7 +566,7 @@ const UI = {
     openCpu:"Im Standardmodus öffnen", getCpu:"Für den Standardmodus herunterladen",
     modeRow:"Betriebsmodus", mAuto:"Auto", mStd:"Leistung", mCpu:"Standard",
     modeNoteStd:"Die App merkt sich Stimmen und erkennt die Sprache des Kunden automatisch.",
-    modeNoteCpu:"Zwei Mikrofone sind nötig. Wählen Sie die Kundensprache manuell. Stimmen werden nicht gespeichert.",
+    modeNoteCpu:"Zwei Mikrofone erforderlich. Die App erkennt die Kundensprache aus 73 Sprachen. Sie merkt sich keine Stimmen.",
     modeDet:"automatisch erkannt", cpuNot:"im CPU-Modus nicht benötigt",
     lowRam:"Weniger als 8 GB RAM: Das Programm läuft langsamer"
 
@@ -608,7 +608,7 @@ const UI = {
     openCpu:"Apri in modalità standard", getCpu:"Scarica per la modalità standard",
     modeRow:"Modalità di funzionamento", mAuto:"Auto", mStd:"Prestazioni", mCpu:"Standard",
     modeNoteStd:"L’app memorizza le voci e rileva automaticamente la lingua del cliente.",
-    modeNoteCpu:"Servono due microfoni. Seleziona a mano la lingua del cliente. Le voci non vengono memorizzate.",
+    modeNoteCpu:"Servono due microfoni. L’app riconosce la lingua del cliente fra 73 lingue. Non memorizza le voci.",
     modeDet:"rilevato automaticamente", cpuNot:"non necessario in modalità CPU",
     lowRam:"Meno di 8 GB di RAM: il programma sarà più lento"
 
@@ -650,7 +650,7 @@ const UI = {
     openCpu:"Abrir no modo normal", getCpu:"Baixar para o modo normal",
     modeRow:"Modo de operação", mAuto:"Auto", mStd:"Desempenho", mCpu:"Normal",
     modeNoteStd:"O aplicativo memoriza vozes e detecta automaticamente o idioma do cliente.",
-    modeNoteCpu:"São necessários dois microfones. Selecione o idioma do cliente manualmente. As vozes não são memorizadas.",
+    modeNoteCpu:"São necessários dois microfones. O aplicativo identifica o idioma do cliente entre 73 idiomas. As vozes não são memorizadas.",
     modeDet:"detectado automaticamente", cpuNot:"não necessário no modo CPU",
     lowRam:"Menos de 8 GB de RAM: o programa ficará mais lento"
 
@@ -692,7 +692,7 @@ const UI = {
     openCpu:"Openen in standaardmodus", getCpu:"Downloaden voor standaardmodus",
     modeRow:"Werkingsmodus", mAuto:"Auto", mStd:"Prestatie", mCpu:"Standaard",
     modeNoteStd:"De app onthoudt stemmen en herkent automatisch de taal van de klant.",
-    modeNoteCpu:"Gebruik twee microfoons en kies de taal van de klant handmatig. Stemmen worden niet onthouden.",
+    modeNoteCpu:"Twee microfoons nodig. De app herkent de taal van de klant uit 73 talen. Stemmen worden niet onthouden.",
     modeDet:"automatisch gedetecteerd", cpuNot:"niet nodig in CPU-modus",
     lowRam:"Minder dan 8 GB RAM: het programma werkt langzamer"
 
@@ -734,7 +734,7 @@ const UI = {
     openCpu:"Otwórz w trybie zwykłym", getCpu:"Pobierz do trybu zwykłego",
     modeRow:"Tryb pracy", mAuto:"Auto", mStd:"Wydajny", mCpu:"Zwykły",
     modeNoteStd:"Aplikacja zapamiętuje głosy i automatycznie wykrywa język klienta.",
-    modeNoteCpu:"Potrzebne są dwa mikrofony. Wybierz język klienta ręcznie. Głosy nie są zapamiętywane.",
+    modeNoteCpu:"Potrzebne są dwa mikrofony. Aplikacja rozpoznaje język klienta spośród 73 języków. Nie zapamiętuje głosów.",
     modeDet:"wykryto automatycznie", cpuNot:"niepotrzebne w trybie CPU",
     lowRam:"Mniej niż 8 GB RAM: program będzie działał wolniej"
 
@@ -776,7 +776,7 @@ const UI = {
     openCpu:"Otevřít v obvyklém režimu", getCpu:"Stáhnout pro obvyklý režim",
     modeRow:"Režim provozu", mAuto:"Auto", mStd:"Výkonný", mCpu:"Obvyklý",
     modeNoteStd:"Aplikace si pamatuje hlasy a automaticky rozpozná jazyk zákazníka.",
-    modeNoteCpu:"Potřebujete dva mikrofony. Jazyk zákazníka vyberte ručně. Hlasy se neukládají.",
+    modeNoteCpu:"Jsou potřeba dva mikrofony. Aplikace rozpozná jazyk zákazníka ze 73 jazyků. Hlasy si nepamatuje.",
     modeDet:"zjištěno automaticky", cpuNot:"v režimu CPU není potřeba",
     lowRam:"Méně než 8 GB RAM: program bude pomalejší"
 
@@ -818,7 +818,7 @@ const UI = {
     openCpu:"Standart modda aç", getCpu:"Standart mod için indir",
     modeRow:"Calisma modu", mAuto:"Otomatik", mStd:"Performans", mCpu:"Standart",
     modeNoteStd:"Uygulama sesleri hatırlar ve müşterinin dilini otomatik olarak algılar.",
-    modeNoteCpu:"İki mikrofon gerekir. Müşterinin dilini elle seçin. Sesler hatırlanmaz.",
+    modeNoteCpu:"İki mikrofon gerekir. Uygulama müşterinin dilini 73 dil arasından otomatik olarak belirler. Sesleri hatırlamaz.",
     modeDet:"otomatik olarak algilandi", cpuNot:"CPU modunda gerekli degil",
     lowRam:"8 GB altindaki RAM: program daha yavas calisir"
 
@@ -860,7 +860,7 @@ const UI = {
     openCpu:"Mở ở chế độ tiêu chuẩn", getCpu:"Tải cho chế độ tiêu chuẩn",
     modeRow:"Chế độ hoạt động", mAuto:"Tự động", mStd:"Hiệu suất", mCpu:"Tiêu chuẩn",
     modeNoteStd:"Ứng dụng ghi nhớ giọng nói và tự động nhận biết ngôn ngữ của khách.",
-    modeNoteCpu:"Cần hai micrô. Chọn ngôn ngữ của khách theo cách thủ công. Không ghi nhớ giọng nói.",
+    modeNoteCpu:"Cần hai micrô. Ứng dụng tự nhận biết ngôn ngữ của khách trong 73 ngôn ngữ và không ghi nhớ giọng nói.",
     modeDet:"được phát hiện tự động", cpuNot:"không cần trong chế độ CPU",
     lowRam:"Dưới 8 GB RAM: chương trình sẽ chạy chậm hơn"
 
@@ -902,7 +902,7 @@ const UI = {
     openCpu:"เปิดในโหมดมาตรฐาน", getCpu:"ดาวน์โหลดสำหรับโหมดมาตรฐาน",
     modeRow:"โหมดการทำงาน", mAuto:"อัตโนมัติ", mStd:"ประสิทธิภาพ", mCpu:"มาตรฐาน",
     modeNoteStd:"แอปจะจดจำเสียงและตรวจหาภาษาของลูกค้าโดยอัตโนมัติ",
-    modeNoteCpu:"ต้องใช้ไมโครโฟนสองตัว เลือกภาษาของลูกค้าเอง ระบบจะไม่จดจำเสียง",
+    modeNoteCpu:"ต้องใช้ไมโครโฟนสองตัว แอปตรวจจับภาษาของลูกค้าอัตโนมัติจาก 73 ภาษา และไม่จดจำเสียงผู้พูด",
     modeDet:"ตรวจพบอัตโนมัติ", cpuNot:"ไม่จำเป็นในโหมด CPU",
     lowRam:"RAM ต่ำกว่า 8 GB โปรแกรมจะทำงานช้าลง"
 
@@ -944,7 +944,7 @@ const UI = {
     openCpu:"Buka dalam mode standar", getCpu:"Unduh untuk mode standar",
     modeRow:"Mode operasi", mAuto:"Auto", mStd:"Performa", mCpu:"Standar",
     modeNoteStd:"Aplikasi mengingat suara dan mendeteksi bahasa pelanggan secara otomatis.",
-    modeNoteCpu:"Perlu dua mikrofon. Pilih bahasa pelanggan secara manual. Suara tidak diingat.",
+    modeNoteCpu:"Perlu dua mikrofon. Aplikasi mendeteksi bahasa pelanggan dari 73 bahasa dan tidak mengingat suara.",
     modeDet:"terdeteksi otomatis", cpuNot:"tidak diperlukan dalam mode CPU",
     lowRam:"RAM kurang dari 8 GB: program akan lebih lambat"
 
@@ -986,7 +986,7 @@ const UI = {
     openCpu:"Buka dalam mod standard", getCpu:"Muat turun untuk mod standard",
     modeRow:"Mod operasi", mAuto:"Auto", mStd:"Prestasi", mCpu:"Standard",
     modeNoteStd:"Aplikasi mengingati suara dan mengesan bahasa pelanggan secara automatik.",
-    modeNoteCpu:"Dua mikrofon diperlukan. Pilih bahasa pelanggan secara manual. Suara tidak diingati.",
+    modeNoteCpu:"Dua mikrofon diperlukan. Aplikasi mengesan bahasa pelanggan daripada 73 bahasa dan tidak mengingati suara.",
     modeDet:"dikesan secara automatik", cpuNot:"tidak perlu dalam mod CPU",
     lowRam:"RAM kurang 8 GB: program akan lebih perlahan"
 
@@ -1028,7 +1028,7 @@ const UI = {
     openCpu:"Buksan sa karaniwang mode", getCpu:"I-download para sa karaniwang mode",
     modeRow:"Mode ng operasyon", mAuto:"Auto", mStd:"Pagganap", mCpu:"Karaniwan",
     modeNoteStd:"Natatandaan ng app ang mga boses at awtomatikong natutukoy ang wika ng customer.",
-    modeNoteCpu:"Kailangan ng dalawang mikropono. Piliin nang manu-mano ang wika ng customer. Hindi tatandaan ang mga boses.",
+    modeNoteCpu:"Kailangan ng dalawang mikropono. Awtomatikong kinikilala ng app ang wika ng customer mula sa 73 wika. Hindi nito tinatandaan ang mga boses.",
     modeDet:"awtomatikong napansin", cpuNot:"hindi kailangan sa CPU mode",
     lowRam:"Kulang sa 8 GB na RAM: mas bagal ang programa"
 
@@ -1070,7 +1070,7 @@ const UI = {
     openCpu:"सामान्य मोड में खोलें", getCpu:"सामान्य मोड के लिए डाउनलोड करें",
     modeRow:"संचालन मोड", mAuto:"स्वचालित", mStd:"प्रदर्शन", mCpu:"सामान्य",
     modeNoteStd:"ऐप आवाज़ें याद रखता है और ग्राहक की भाषा अपने आप पहचानता है।",
-    modeNoteCpu:"दो माइक्रोफ़ोन चाहिए। ग्राहक की भाषा खुद चुनें। आवाज़ याद नहीं रखी जाएगी।",
+    modeNoteCpu:"दो माइक्रोफ़ोन चाहिए। ऐप 73 भाषाओं में से ग्राहक की भाषा अपने आप पहचानता है। यह आवाज़ें याद नहीं रखता।",
     modeDet:"स्वतः पहचाना गया", cpuNot:"CPU मोड में आवश्यक नहीं",
     lowRam:"8 GB से कम RAM: प्रोग्राम धीमा चलेगा"
 
@@ -1112,7 +1112,7 @@ const UI = {
     openCpu:"فتح في الوضع العادي", getCpu:"تنزيل ملفات الوضع العادي",
     modeRow:"وضع التشغيل", mAuto:"تلقائي", mStd:"الأداء", mCpu:"عادي",
     modeNoteStd:"يتذكر التطبيق الأصوات ويكتشف لغة العميل تلقائيًا.",
-    modeNoteCpu:"تحتاج إلى ميكروفونين. اختر لغة العميل يدويًا. لن يتذكر التطبيق الأصوات.",
+    modeNoteCpu:"يلزم ميكروفونان. يتعرّف التطبيق تلقائيًا على لغة العميل من بين 73 لغة ولا يتذكّر الأصوات.",
     modeDet:"تم اكتشافه تلقائيًا", cpuNot:"غير مطلوب في وضع المعالج",
     lowRam:"أقل من 8 جيجابايت من الذاكرة: سيكون البرنامج أبطأ"
 
@@ -1154,7 +1154,7 @@ const UI = {
     openCpu:"باز کردن در حالت معمولی", getCpu:"دانلود برای حالت معمولی",
     modeRow:"حالت اجرا", mAuto:"خودکار", mStd:"عملکرد", mCpu:"معمولی",
     modeNoteStd:"برنامه صداها را به خاطر می‌سپارد و زبان مشتری را خودکار تشخیص می‌دهد.",
-    modeNoteCpu:"دو میکروفن لازم است. زبان مشتری را دستی انتخاب کنید. صداها به خاطر سپرده نمی‌شوند.",
+    modeNoteCpu:"دو میکروفن لازم است. برنامه زبان مشتری را از میان 73 زبان به‌طور خودکار تشخیص می‌دهد و صداها را به خاطر نمی‌سپارد.",
     modeDet:"به‌طور خودکار شناسایی شد", cpuNot:"در حالت CPU لازم نیست",
     lowRam:"کمتر از 8 گیگ RAM: برنامه کندتر کار خواهد کرد"
 

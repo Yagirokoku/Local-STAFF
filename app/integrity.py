@@ -277,6 +277,8 @@ def plan(manifest: dict, root: Path, receipt: dict | None = None,
     ""
     out = []
     for art in manifest.get("artifacts") or []:
+        if art.get("settings_only"):
+            continue
         st = artifact_status(art, root, receipt)
         row = dict(art)
         row["status"] = st["status"]

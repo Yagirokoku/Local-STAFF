@@ -140,10 +140,11 @@ function placement(){
       </g>
     </svg>`;
 }
-function languageFields(){
-  const field = key => `<div>${icon("lang")}<span data-caption="${key}"></span>
-    <span class="g-selected">${icon("tick")}</span></div>`;
-  return `<div class="g-fields">${field("staffLang")}${field("custLang")}${gesture}</div>`;
+function languageFields(tiny){
+  const field = (key, auto=false) => `<div>${icon("lang")}<span data-caption="${key}"></span>
+    ${auto ? '<span class="g-selected g-auto" data-caption="auto"></span>'
+            : `<span class="g-selected">${icon("tick")}</span>`}</div>`;
+  return `<div class="g-fields">${field("staffLang")}${field("custLang",tiny)}${tiny ? "" : gesture}</div>`;
 }
 function talker(staff){
   return `<div class="g-talker ${staff ? "g-left" : "g-right"}">
@@ -220,11 +221,11 @@ const gpuArt = `<svg class="g-overlay" viewBox="0 0 560 208" fill="none" stroke-
   </g>
 </svg><bdi class="g-capacity"></bdi>`;
 
-function scene(step,cpu){
+function scene(step,cpu,tiny){
   const badge = k => `<span class="g-ctrl g-${k}">${icon(k)}<span data-caption="${k}"></span></span>`;
   switch (step){
     case "placement": return placement();
-    case "languages": return languageFields();
+    case "languages": return languageFields(tiny);
     case "captions": return captions;
     case "upgrade": return gpuArt;
     case "ready": return `<div class="g-lift g-steps">${badge("load")}${icon("arrow")}${badge("start")}${gesture}</div>`;
@@ -249,7 +250,7 @@ function scene(step,cpu){
 
 const pages = ["ready","free","first","reply","nearby","check","finish"];
 const cpuPages = ["placement","languages","free","reply","captions","check","finish","upgrade"];
-export function present(dialog,{first, end, T, lang, cpu, signal}){
+export function present(dialog,{first, end, T, lang, cpu, tiny=cpu, signal}){
   const deck = cpu ? cpuPages : pages;
   const get = s => dialog.querySelector(s);
   dialog.innerHTML = `<div class="g-header">
@@ -291,9 +292,9 @@ export function present(dialog,{first, end, T, lang, cpu, signal}){
     const step = deck[i];
     const message = {
       placement:[text.positions,text.directional],
-      languages:[text.setupCpu,text.begin],
+      languages:[tiny ? text.setupAuto : text.setupCpu,text.begin],
       ready:[text.setup,text.begin],
-      free:cpu ? [text.manual,text.wait] : [text.hands],
+      free:!cpu ? [text.hands] : tiny ? [text.detect,text.uncertain] : [text.manual,text.wait],
       first:[text.auto,text.wait],
       reply:cpu ? [text.plain,text.repeat] : [text.learn,text.reset],
       nearby:[text.filter,text.repeat],
@@ -305,12 +306,12 @@ export function present(dialog,{first, end, T, lang, cpu, signal}){
     dialog.setAttribute("aria-label",T("guideTitle"));
     select.setAttribute("aria-label",T("uiLang"));
     get(".g-skip").textContent = first ? text.skip : T("diagClose");
-    heading.textContent = text[step];
+    heading.textContent = step === "languages" && tiny ? text.ready : text[step];
     body.querySelectorAll("p").forEach((p,n) => paragraph(p,message[n],text.capacity));
     const picture = get(".g-picture");
     stage.dataset.mode = cpu ? "cpu" : "standard";
     stage.dataset.step = step;
-    picture.innerHTML = scene(step, cpu);
+    picture.innerHTML = scene(step, cpu, tiny);
     if (step === "upgrade") get(".g-capacity").textContent = text.capacity;
     for (const e of picture.querySelectorAll("[data-caption]")) e.textContent = T(e.dataset.caption);
     get(".g-progress bdi").textContent = (i+1) + " / " + deck.length;

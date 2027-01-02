@@ -80,6 +80,7 @@ def default_pick(rows: list[dict], profile: str = "standard") -> list[dict]:
     """Required files and one hardware-selected translator by default.
     Without a hardware probe, keep the manifest default. CPU uses Index 2B.
     """
+    rows = [r for r in rows if not r.get("settings_only")]
     if profile == "cpu":
 
         return [r for r in rows
@@ -146,6 +147,8 @@ class State:
         profile = profile or self.profile
         out = set()
         for r in self.rows:
+            if r.get("settings_only"):
+                continue
             if profile != "cpu":
                 if r.get("tier") == "required":
                     out.add(r["id"])

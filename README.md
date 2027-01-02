@@ -1,14 +1,14 @@
-# Local STAFF · Offline realtime AI voice translator
+# Local STAFF · Offline real-time AI voice translator for Windows
 
 - **Completely free for businesses. No ads.**
 - **Local AI.** No internet needed for translation after setup.
-- **17 spoken languages.** One shared screen. No app for the visitor.
+- **73 spoken languages on a CPU.** Automatic language detection with two microphones. No dedicated graphics card required.
 
 Local STAFF is a two-way translator for face-to-face conversations with international customers. The customer asks a question in their language. You read the translation and reply in yours. Both of you see the conversation on one Windows PC.
 
-**[Get Local STAFF for Windows x64](https://github.com/Yagirokoku/Local-STAFF/releases/tag/v0.1.1)** · [Setup](#set-up-local-staff) · [Languages](#supported-languages) · [PC requirements](docs/ENGINE.md#recommended-system-requirements) · [Speech engine](docs/ENGINE.md)
+**[Get Local STAFF for Windows x64](https://github.com/Yagirokoku/Local-STAFF/releases/tag/v0.1.5)** · [Setup](#set-up-local-staff) · [Languages](#supported-languages) · [PC requirements](docs/ENGINE.md#recommended-system-requirements) · [Speech engine](docs/ENGINE.md)
 
-> **Preview v0.1.1 is unsigned.** Windows may warn you. Review the [security notes](SECURITY.md) and check the SHA-256 before running it. Keep Windows protection on.
+> **Preview v0.1.5 is unsigned.** Windows may warn you. Review the [security notes](SECURITY.md) and check the SHA-256 before running it. Keep Windows protection on.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/front-desk-92334e2aadb8.svg?still=1#still">
@@ -40,7 +40,7 @@ For best results, place one microphone near each speaker. Overlapping voices can
 
 The customer just speaks. They don't need an app, an account or a QR code.
 
-1. **Press Start.** If you use automatic language detection, let the visitor speak first.
+1. **Choose your language.** Leave **Customer language** on **Auto**, press **Start** and let the visitor speak first. A full question gives the app more to work with than a greeting.
 2. **Take turns.** Each person reads the translation in the other person's column. The app displays text. It doesn't speak the translation aloud.
 3. **Press Stop** before serving the next person. This clears the conversation and any voice profiles learned during it. Installed models and settings stay on the PC.
 
@@ -50,27 +50,50 @@ The customer just speaks. They don't need an app, an account or a QR code.
 
 ## Set up Local STAFF
 
-1. **Download** the Windows x64 ZIP from the [v0.1.1 release](https://github.com/Yagirokoku/Local-STAFF/releases/tag/v0.1.1). Choose the Windows package under **Assets**. GitHub's “Source code” archives are for developers.
+1. **Download** the Windows x64 ZIP from the [v0.1.5 release](https://github.com/Yagirokoku/Local-STAFF/releases/tag/v0.1.5). Choose the Windows package under **Assets**. GitHub's “Source code” archives are for developers.
 2. **Check and extract** the whole ZIP into a private, writable folder on your PC. Read the [verification instructions](SECURITY.md) before opening **Local STAFF.exe** as a normal user.
-3. **Install once while online.** The launcher prepares Python and other components. Review the model sources, licenses and download size, then choose **Download**. Allow several GB for setup. New models also need a connection to download.
+3. **Install once while online.** The launcher prepares Python and other components. Review the model sources, licenses and download size, then choose **Download**. Allow several GB for setup. The installer includes TinyASR and its language detector. Standard mode also needs the Index 2B translator.
 4. **Choose your microphones and languages.** Put one microphone near each person. If you use one shared microphone in Performance mode, place it between you.
 
-| What do you have? | Choose | How it works |
-| --- | --- | --- |
-| A Windows PC without a dedicated graphics card | **Standard** | Two different microphones. Choose both languages before starting. Uses the CPU and the smaller translation model. |
-| A Windows PC with a supported dedicated graphics card | **Performance** | One or two microphones. Can detect the visitor's language and learn a speaker's voice to help filter nearby conversations. |
+| Mode and speech recognition | Spoken languages | Customer language | Microphones |
+| --- | --- | --- | --- |
+| **Standard · TinyASR** (default on CPU) | **73** | Auto or manual | Two |
+| **Performance · Nemotron** (supported graphics card) | 17 | Auto or manual, with optional voice filtering | One or two |
+| **Standard · Nemotron** (alternative on CPU) | 17 | Choose manually before Start | Two |
+
+**Only see 17 languages?** Open model settings, choose **Standard** and **TinyASR**, then select **Apply and load**. This works on a PC with a graphics card, too. Both language menus update together.
 
 Two ordinary desktop microphones are a good starting point. Choose the cardioid setting only for a pair of directional microphones. For Performance mode, start with 6–8 GB of dedicated video memory. Larger models and other apps can require more. See [budget graphics cards](docs/ENGINE.md#budget-graphics-cards) for NVIDIA and AMD options.
 
 ### Why do the words change while someone speaks?
 
-Someone asks for “a table for seven” and then adds “at eight.” The first words can appear while the customer is talking. In Performance mode, **Refine text as people speak** lets the app check the draft against the same audio in memory. The final line can change when the app hears the rest.
+Someone asks for “a table for seven” and then adds “at eight.” On the CPU, TinyASR updates the words in the same bubble as it hears more. It checks the full sentence before translation.
 
-Use two ordinary microphones and GPU speech recognition for this option. Always confirm important names, prices and times. [See how hybrid speech recognition works](docs/ENGINE.md#why-hybrid-speech-recognition).
+In Performance mode, **Refine text as people speak** compares two readings of the same speech. This option needs two ordinary microphones and GPU speech recognition. [How hybrid speech recognition works](docs/ENGINE.md#why-hybrid-speech-recognition)
+
+Always confirm important names, prices and times.
 
 ## Supported languages
 
+**TinyASR and Index 2B** support 73 spoken languages in Standard mode. Staff and visitors can use any two different languages from this list.
+
+<details>
+<summary>All 73 spoken languages</summary>
+
+Afrikaans, Albanian, Amharic, Arabic, Armenian, Assamese, Azerbaijani, Bashkir, Belarusian, Bengali, Bosnian, Bulgarian, Burmese, Cantonese, Chinese, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, Georgian, German, Greek, Gujarati, Hebrew, Hindi, Hungarian, Icelandic, Indonesian, Italian, Japanese, Kannada, Kazakh, Khmer, Korean, Kurdish (Kurmanji), Kyrgyz, Lao, Latvian, Lithuanian, Macedonian, Malay, Malayalam, Marathi, Mongolian, Norwegian Bokmål, Odia, Persian, Polish, Portuguese, Punjabi (Gurmukhi), Romanian, Russian, Serbian (Cyrillic), Sinhala, Slovak, Slovenian, Spanish, Swedish, Tajik, Tamil, Tatar, Telugu, Thai, Turkish, Turkmen, Ukrainian, Urdu, Uzbek (Latin) and Vietnamese.
+
+</details>
+
+<details>
+<summary>17 spoken languages with Nemotron in either mode</summary>
+
 Arabic, Chinese, Czech, Dutch, English, French, German, Hindi, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Turkish and Vietnamese.
+
+</details>
+
+**If Auto is unsure**, open **Customer language**. Up to three likely matches appear first. Choose the right language and the app will try to use the sentence it just heard. Ask the visitor to repeat it only if prompted. With TinyASR, the pair stays fixed until you press **Stop**.
+
+**Put frequent languages first.** Before you press Start, drag the numbered handles in **Customer language**. Drop a language on the heading to put it first. TinyASR uses this order as a hint when the first sentence is ambiguous. The order stays on this PC. The curved arrow restores the default order.
 
 The interface is available in 22 languages. You can keep the menus in one language while translating between two others.
 
@@ -84,11 +107,11 @@ The interface is available in 22 languages. You can keep the menus in one langua
 
 ## Code signing policy
 
-The Windows preview (v0.1.1) is unsigned. See [who reviews builds and what a signature covers](SIGNING.md), the [privacy policy](SECURITY.md#privacy-policy) and [how to uninstall](SECURITY.md#uninstall).
+The Windows preview (v0.1.5) is unsigned. See [who reviews builds and what a signature covers](SIGNING.md), the [privacy policy](SECURITY.md#privacy-policy) and [how to uninstall](SECURITY.md#uninstall).
 
 ## For developers
 
-[Hybrid ASR](docs/ENGINE.md#why-hybrid-speech-recognition) · [Rust audio processing and transcript alignment](docs/ENGINE.md#what-runs-in-rust) · [Models and licenses](docs/licenses/README.md) · [Build from source](BUILDING.md) · [Security](SECURITY.md)
+[TinyASR on the CPU](docs/ENGINE.md#how-does-tinyasr-work-on-the-cpu) · [Hybrid ASR](docs/ENGINE.md#why-hybrid-speech-recognition) · [Rust audio processing and transcript alignment](docs/ENGINE.md#what-runs-in-rust) · [Models and licenses](docs/licenses/README.md) · [Build from source](BUILDING.md) · [Security](SECURITY.md)
 
 ## Development credits
 

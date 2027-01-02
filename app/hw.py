@@ -637,7 +637,7 @@ def startup_plan(hw: dict, mt_exist: dict[str, bool] | None = None, *,
     """Untouched settings and installation defaults. Never replace a manual selection."""
     model, devices, _, _ = _select_stack(hw, mt_exist, cpu_mode=cpu_mode, mt_sizes=mt_sizes,
                                          free_gb=free_gb, gpu_ok=gpu_ok)
-    return dict(asr_model=ASR_PIN, mt_model=model,
+    return dict(asr_model="asr_tiny" if cpu_mode else ASR_PIN, mt_model=model,
                 **{k + "_dev": v for k, v in devices.items()})
 
 def recommend(hw: dict, mt_exist: dict[str, bool] | None = None,

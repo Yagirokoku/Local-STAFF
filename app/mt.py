@@ -15,13 +15,14 @@ import requests
 
 from app.currency import CURRENCIES
 from app.langlock import retired_language
+from app import tiny_languages
 
 RESERVE_GB = 3.0
 TIGHT_TOK_S = 80.0
 RESERVE_TIGHT = 0.15
 RESERVE_VULKAN_GB = 2.2
 
-_LATIN_RX = "[A-Za-z\u00C0-\u024F\u1E00-\u1EFF]"
+_LATIN_RX = "[A-Za-z\u00C0-\u024F\u0259\u1E00-\u1EFF]"
 
 _NO_CJK_CYR = ("[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF"
                "\u0400-\u04FF\uAC00-\uD7AF]")
@@ -994,7 +995,7 @@ class MT:
 
     @classmethod
     def _has_script(cls, out, dst) -> bool:
-        pat = cls._SCRIPT.get(dst)
+        pat = tiny_languages.TARGET_SCRIPT.get(dst) or cls._SCRIPT.get(dst)
         return not pat or bool(re.search(pat, out or ""))
 
     def _looks_translated(self, text, out, dst) -> bool:
@@ -1006,7 +1007,7 @@ class MT:
             return True
         if difflib.SequenceMatcher(None, a, b).ratio() > 0.90:
             return False
-        if not self._has_script(out, dst):
+        if not self._has_script(out, dst) or tiny_languages.mixed_script(text, out, dst):
             return False
         forb = self._FORBID.get(dst)
         return not (forb and re.search(forb, out))
@@ -1015,6 +1016,8 @@ class MT:
         ""
         if not out:
             return False
+        if tiny_languages.mixed_script(text, out, dst):
+            return True
         if self._has_script(out, dst):
             return False
         forb = self._FORBID.get(dst)
@@ -1623,6 +1626,19 @@ class MT:
         ""
 
         s_vals, o_vals = self._num_vals(text), self._num_vals(out)
+        # Some translations put a queue number directly before a duration.
+        # Check the two tokens separately only when the source has exactly
+        # those two plain numbers, in order. Never reinterpret prices, ranges,
+        # thousands, decimals or an output that really merged the digits.
+        if (dst in tiny_languages.EXTENDED and len(s_vals) == 2 and len(o_vals) == 1
+                and all(not spoken and not unit and 0 < v < 100
+                        for v, spoken, unit in s_vals)
+                and not o_vals[0][1] and not o_vals[0][2]):
+            values = [str(row[0]) for row in s_vals]
+            if values == re.findall(r"\d+", text) == re.findall(r"\d+", out):
+                separated = re.sub(r"(?<=\d) (?=\d)", " · ", out)
+                if separated != out:
+                    o_vals = self._num_vals(separated)
 
         _DURS = ("day", "week", "hour")
 
@@ -1727,7 +1743,7 @@ class MT:
                    prev2: tuple = None, deadline: float = None,
                    ask_gate=None) -> str:
         ""
-        if retired_language(src) or retired_language(dst):
+        if any(retired_language(c) and c not in getattr(self, "speech_codes", ()) for c in (src, dst)):
             return ""
 
         ntext = self.normalize_amounts(text, src)
@@ -2062,7 +2078,15 @@ class MT:
 
             try:
 
-                out2 = (self._ask(bare, 0.7 if fam == "hy" else 0.0,
+                retry = bare
+                if (fam == "index" and dst in tiny_languages.EXTENDED
+                        and src in tiny_languages.INDEX_RETRY_NAMES
+                        and (not self._has_script(out, dst)
+                             or tiny_languages.mixed_script(text, out, dst))):
+                    names = tiny_languages.INDEX_RETRY_NAMES
+                    retry = (f"请将以下{names[src]}文本翻译为{names[dst]}，"
+                             f"直接输出翻译结果，不要进行任何解释。\n\n{ntext}")
+                out2 = (self._ask(retry, 0.7 if fam == "hy" else 0.0,
                                   _tmo(timeout), family=fam,
                                   max_tokens=max_tokens)
                         if _ask_gate_ok() else "")
@@ -2182,7 +2206,8 @@ class MT:
     def fix_asr(self, text: str, lang: str, lang_names: dict,
                 timeout: int = 12, ctx=None, loose: bool = False) -> str:
         ""
-        if retired_language(lang) or not self.base or self.state in ("loading", "off"):
+        if ((retired_language(lang) and lang not in getattr(self, "speech_codes", ()))
+                or not self.base or self.state in ("loading", "off")):
             return text
         fam = self._family()
 

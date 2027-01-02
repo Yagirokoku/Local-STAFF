@@ -29,6 +29,9 @@ for package in sorted(metadata["packages"], key=lambda p: p["name"]):
     if "Unicode" in package["license"]:
         add(name, (where / "LICENSE-UNICODE").read_text(encoding="utf8"))
 
+add("TinyASR by dkaraush (Telegram), modified to expose decoder scores. "
+    "https://github.com/dkaraush/tinyasr/tree/82df8aaa266baacd80f54f80459028dd24e55b31",
+    (here / "vendor/tinyasr/LICENSE").read_text(encoding="utf8"))
 portable = root / "tmp" / "prbuild"
 if sys.argv[1].endswith("-gnu"):
     runtime = portable / "w64devkit" / "COPYING.MinGW-w64-runtime.txt"

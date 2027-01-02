@@ -32,7 +32,17 @@ data = t.manifest(ROOT)
 assert t.read_catalog(ROOT / "app/win-wheels.json", t.WHEELS_SHA256)
 assets = [r for r in data["artifacts"] if any(
     f["path"].startswith("models/") and not f.get("copy") for f in r.get("files", []))]
-assert len(assets) == 8 and set(t.PROVIDERS) == {a["id"] for a in assets}
+assert len(assets) == 9 and set(t.PROVIDERS) == {a["id"] for a in assets}
+tiny = next(a for a in assets if a["id"] == "asr_tiny")
+assert tiny["tier"] == "required" and not tiny.get("settings_only")
+assert set(tiny["profiles"]) == {"standard", "cpu"}
+plan = integrity.plan({"artifacts": [tiny]}, ROOT)
+assert len(plan) == 1 and plan[0]["id"] == "asr_tiny" and not plan[0]["optional_tier"]
+for f in tiny["files"]:
+    if f.get("copy"):
+        continue
+    assert len(f["gzip"]) == len(f["url"]) == 2
+    assert all(z["size"] > 0 and len(z["sha256"]) == 64 for z in f["gzip"])
 for row in assets:
     src = t.provider(row)
     assert src["author"] and src["hosts"] and src["hosts"] == bootstrap.row_hosts(row)

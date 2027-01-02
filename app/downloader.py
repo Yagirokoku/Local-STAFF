@@ -99,6 +99,7 @@ def _open(url: str, headers: dict | None = None):
     h["Accept-Encoding"] = "identity"
     if urlsplit(url).hostname == "api.github.com":
         h["Accept"] = ("application/octet-stream" if "/releases/assets/" in urlsplit(url).path
+                       else "application/vnd.github.raw+json" if "/git/blobs/" in urlsplit(url).path
                        else "application/vnd.github+json")
     return urllib.request.build_opener(_Redirects).open(
         urllib.request.Request(url, headers=h), timeout=15)

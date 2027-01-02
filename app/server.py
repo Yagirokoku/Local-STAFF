@@ -47,6 +47,7 @@ from app.anglicisms import Dictionary, InvalidTerm, MAX_BYTES as DICT_MAX_BYTES,
 from app.audio_core import core as _audio_rs
 from app.local_ui import LocalUI
 from app.asr_nemotron import NemotronASR, CpuProbeRead, capture_asr_tokens  # noqa: E402
+from app import asr_tiny, tiny_languages  # noqa: E402
 from app.cpu_hybrid import CpuPressure, CpuStream, calibrated_pause, same_quantities, spoken_end, spoken_span  # noqa: E402
 
 from app.langlock import (retired_language, MIN_P_CONFIRM, MIN_TURN_S, inline_identifier,
@@ -987,10 +988,25 @@ LANG_NAMES = {
     "af": "Afrikaans", "ca": "Catalan", "gl": "Galician", "eu": "Basque",
     "is": "Icelandic", "ga": "Irish", "mt": "Maltese", "sq": "Albanian",
     "mk": "Macedonian", "bs": "Bosnian", "sl": "Slovenian"}
+LANG_NAMES.update(tiny_languages.INDEX_NAMES)
+
+def tiny_selected():
+    """Use the loaded engine first, then the applied CPU selection or its default."""
+    return cpu_product_mode() and (
+        isinstance(asr, asr_tiny.TinyASR) or
+        (asr is None and _model_selection.get("asr_model", asr_tiny.MODEL_ID) == asr_tiny.MODEL_ID))
+
+def _manual_cpu():
+    return cpu_product_mode() and not tiny_selected()
+
+def _language_locked():
+    # In TinyASR the receptionist can resolve an uncertain first utterance
+    # without pressing Stop. A confirmed pair stays fixed for the session.
+    return cpu_product_mode() and sess.active and (_manual_cpu() or bool(sess.cust_lang))
 
 def norm_lang(code: str | None) -> str | None:
     ""
-    if not code or retired_language(code):
+    if not code or (retired_language(code) and not (code == "uk" and tiny_selected())):
         return None
     return "fil" if code == "tl" else code
 
@@ -1031,24 +1047,13 @@ def hint_save(lang):
 
 def lang_family(*codes):
     ""
-    return tuple(c for c in map(norm_lang, codes) if c in SUPPORTED)
+    return tuple(c for c in map(norm_lang, codes) if c in supported_langs())
 
-_SCRIPT_RANGES = {
-    "kana": "\u3041-\u3096\u309d-\u30ff\uff66-\uff9d",
-    "han": "\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff",
-    "cyr": "\u0400-\u04ff\u0500-\u052f",
-
-    "lat": "A-Za-z\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u024f\u1e00-\u1eff",
-    "hang": "\u1100-\u11ff\u3130-\u318f\uac00-\ud7af",
-    "thai": "\u0e00-\u0e7f", "lao": "\u0e80-\u0eff",
-    "khmr": "\u1780-\u17ff", "mymr": "\u1000-\u109f",
-    "deva": "\u0900-\u097f", "beng": "\u0980-\u09ff", "sinh": "\u0d80-\u0dff",
-    "arab": "\u0600-\u06ff\u0750-\u077f\ufb50-\ufeff",
-    "grek": "\u0370-\u03ff", "hebr": "\u0590-\u05ff",
-}
+_SCRIPT_RANGES = tiny_languages.SCRIPT_RANGES
 _SCRIPT_RX = {k: re.compile("[" + v + "]") for k, v in _SCRIPT_RANGES.items()}
 _LAT = {"en", "vi", "id", "ms", "fil", "az", "sw"} | set(
     "pt es fr de it nl sv cs ro hu pl tr".split())
+_LAT.update(tiny_languages.ALPHABETS["lat"].split())
 _LANG_SCRIPTS = {
     "ja": {"kana", "han"}, "zh": {"han"}, "ko": {"hang"},
     "ru": {"cyr"}, "kk": {"cyr"}, "mn": {"cyr"},
@@ -1058,6 +1063,7 @@ _LANG_SCRIPTS = {
     "ar": {"arab"}, "ur": {"arab"}, "fa": {"arab"},
     "el": {"grek"}, "he": {"hebr"},
     **{c: {"lat"} for c in _LAT},
+    **tiny_languages.SCRIPTS,
 }
 
 _MIN_FOREIGN = 5
@@ -1126,7 +1132,7 @@ def _staff_source_ok(text, detected) -> bool:
         return False
     normalized = unicodedata.normalize("NFKC", text)
     # Iteration marks in names (佐々木) and the vowel mark do not identify a language.
-    letters = "".join(c for c in normalized if c.isalpha() and c not in "ー々")
+    letters = "".join(c for c in normalized if c.isalpha() and c not in "ー々ʻʼ")
     if not letters:
         return bool(tag == staff and any(c.isdecimal() for c in normalized))
     counts = {s: len(_SCRIPT_RX[s].findall(letters)) for s in scripts}
@@ -1351,7 +1357,16 @@ def text_garbage(text: str) -> bool:
     body = [c for c in text if not c.isspace()]
     if len(body) < 6:
         return False
-    junk = sum(1 for c in body if not c.isalnum())
+    # Vowel signs can outnumber base letters in scripts such as Myanmar.
+    # Only count attached marks as part of a word, never isolated marks.
+    junk = 0
+    base = False
+    for c in body:
+        if c.isalnum():
+            base = True
+        elif not (base and unicodedata.category(c) in ("Mn", "Mc")):
+            base = False
+            junk += 1
     return junk / len(body) >= 0.5
 
 def _norm_cmp(text: str) -> str:
@@ -1766,6 +1781,8 @@ _LANG_CACHE: list[str] = []
 def supported_langs() -> list[str]:
     ""
     global _LANG_CACHE
+    if tiny_selected():
+        return list(tiny_languages.LANGUAGES)
     if not _LANG_CACHE:
         full = list(CFG["langs"].get("full", []))
         if SUPPORTED:
@@ -1863,6 +1880,10 @@ NOTICES = {
         "ja": "翻訳エンジン{a}が起動しませんでした — {b}に切り替えます。",
         "ru": "Переводчик на {a} не запустился — переключаюсь на {b}.",
         "en": "Translator on {a} failed to start — switching to {b}."},
+    "asr_tiny": {
+        "en": "TinyASR is ready. The visitor can speak first or you can choose a language.",
+        "ru": "TinyASR готов. Клиент может заговорить первым или вы можете выбрать язык.",
+        "ja": "TinyASR の準備ができました。お客様に先に話していただくか、言語を選択してください。"},
     "asr_nemotron": {
         "ja": "音声認識はNemotron ASRで動きます。言語を先に確定してから読みます"
               "ので、他の言語の文字が混ざりません。",
@@ -2167,6 +2188,11 @@ speaker_name = ""
 load_errors: list[str] = []
 
 # ---------------------------------------------------------------------------
+# A single failed opening belongs to its original channel and session. The
+# sample never leaves the server and cannot be queued for a second retry.
+_TinyOpening = namedtuple("_TinyOpening", "uid epoch rev staff engine expires pcm dur end chosen")
+FIRST_RETRY_TTL = 30.
+
 class Session:
     ""
 
@@ -2225,6 +2251,8 @@ class Session:
         self.cust_lang_pending: str | None = None
         self.lang_mode = "auto"
         self.lang_rev = 0
+        self.lang_suggestions: tuple[str, ...] = ()
+        self.tiny_opening: _TinyOpening | None = None
 
     @staticmethod
     def _fresh_voice():
@@ -2251,6 +2279,8 @@ class Session:
             for e in self.entries:
                 e["rev_dead"] = True
             self.entries.clear()
+            self.lang_suggestions = ()
+            self.tiny_opening = None
             self.final_ids.clear()
             self.dropped.clear()
             if not keep_cust:
@@ -2520,7 +2550,7 @@ def reset_empty_stats():
         _ASR_EMPTY["lang"] = ""
         _ASR_EMPTY["conf"] = 0.0
 
-def _asr_tr(audio, lang, cap=None):
+def _asr_tr(audio, lang, cap=None, *, other_mic=None, voiced_seconds=0.):
     ""
     global _ASR_COST
     t0 = time.perf_counter()
@@ -2542,7 +2572,10 @@ def _asr_tr(audio, lang, cap=None):
         ASR_DEC["n"] = 0
     ASR_DEC["n"] += 1
     try:
-        r = asr.transcribe(audio, lang)
+        if other_mic is not None or (voiced_seconds > 0. and isinstance(asr, asr_tiny.TinyASR)):
+            r = asr.transcribe(audio, lang, other_mic=other_mic, voiced_seconds=voiced_seconds)
+        else:
+            r = asr.transcribe(audio, lang)
     except Exception:
         import traceback
         traceback.print_exc()
@@ -3665,6 +3698,7 @@ def _cpu_hybrid_choice(obs, ordinary, tokens, samples):
     return None
 
 def _end_preview(ch):
+    _end_tiny(ch)
     _cpu_close(ch)
     turn = getattr(ch, "_hybrid", None)
     if turn is not None:
@@ -3672,6 +3706,39 @@ def _end_preview(ch):
         if turn.pool is not None:
             turn.pool.shutdown(wait=True, cancel_futures=True)
         turn.engine.cancel_preview(turn)
+
+def _end_tiny(ch):
+    turn = getattr(ch, "_tiny_preview", None)
+    if turn is not None:
+        ch._tiny_preview = None
+        turn.close()
+
+def _tiny_tick(ch):
+    """Corrections are display-only. The final pass receives the original turn."""
+    if getattr(ch, "_tiny_failed", False) or not ch._cpu_caption_ready():
+        _end_tiny(ch)
+        return
+    key = _HybridTurn.identity(ch)
+    turn = getattr(ch, "_tiny_preview", None)
+    if turn and (turn.engine is not asr or turn.key != key or not turn.matches(ch.buf)):
+        _end_tiny(ch)
+        turn = None
+    if not turn:
+        turn = ch._tiny_preview = asr_tiny.TinyPreview(asr, key, (sess.staff_lang, sess.cust_lang))
+    if turn.pair[1] and ch.buf_n >= 5 * SR and ch._tiny_handoff(turn):
+        return
+    result = turn.tick(ch.buf, _turn_pcm)
+    if not result or not result[0] or not asr_tiny.WORD_MIN <= result[1] <= 1.:
+        return
+    if turn.key != _HybridTurn.identity(ch) or turn.engine is not asr:
+        return
+    side = "staff" if turn.code == sess.staff_lang else "client"
+    if side == "staff" and sess.dialog_state != "open":
+        return
+    observed, source = ch._cpu_side_evidence(turn=ch.turn, witness_only=True)
+    if observed and observed != side and source in ("pair", "stereo"):
+        return
+    ch._cpu_publish_caption((ch.utt_id, *turn.pair), side, result[0], turn.code, turn.language_score)
 
 _ClockSample = namedtuple("_ClockSample", "uid turn start end key proof secs vector")
 
@@ -6961,6 +7028,8 @@ class Channel:
         ac = getattr(self, "ac", None)
         if ac is None or getattr(self, "quiet_rescued", False):
             return
+        if getattr(self, "_tiny_assisted", False):
+            return  # A side-assisted transcript cannot train the same side detector.
         if getattr(self, "_taught_utt", None) == self.utt_id:
             return
         # A tentative translation must not set the second position unless the
@@ -7101,6 +7170,7 @@ class Channel:
                 frames.clear()
         self.buf_n = self.voiced_n = 0
         self._drop_tail = self._src_head = self._cap_overlap = None
+        Channel._forget_tiny_opening(self)
         self._reply_check_at = self._reply_matched_at = None
         self._cpu_caption_text = ""
         self._cpu_probe = self._cpu_spoken_end = None
@@ -7222,6 +7292,8 @@ class Channel:
     def _run_loop(self):
         self._t0 = time.monotonic()
         while not self.stop_evt.is_set():
+            if getattr(sess, "tiny_opening", None) is not None:
+                self._retry_tiny_opening()
             Channel._watch_inputs(self)
             try:
                 got = self.q.get(timeout=0.2)
@@ -7353,6 +7425,7 @@ class Channel:
     def _reset_after_gap(self, dropped):
         ""
         _end_preview(self)
+        Channel._forget_tiny_opening(self)
         self._cap_overlap = None
         self._catchup_after_final = False
         self._drain_until = None
@@ -7684,7 +7757,14 @@ class Channel:
                 self._lock_span(self._split_judge)
             try:
 
-                if getattr(asr, "hybrid_enabled", False) and self.speaking:
+                if isinstance(asr, asr_tiny.TinyASR) and self.speaking:
+                    try:
+                        _tiny_tick(self)
+                    except Exception as exc:
+                        _end_tiny(self)
+                        self._tiny_failed = True
+                        dlg_log(f"TinyASR preview: {type(exc).__name__}")
+                elif getattr(asr, "hybrid_enabled", False) and self.speaking:
                     if getattr(asr, "cpu_hybrid", False):
                         try:
                             _cpu_stream_tick(self, now)
@@ -7912,6 +7992,7 @@ class Channel:
             tref = now
 
         _old_uid = getattr(self, "utt_id", None)
+        Channel._forget_tiny_opening(self)
         if _old_uid in MT_CH and _old_uid not in sess.final_ids:
             MT_CH.pop(_old_uid, None)
         self.turn += 1
@@ -7958,6 +8039,10 @@ class Channel:
         self._cpu_caption_attempt = False
         self._cpu_warm_checked = False
         self._cpu_caption_role = None
+        self._tiny_failed = False
+        self._tiny_assisted = False
+        self._tiny_asked = False
+        self._tiny_choices = None
         self._cpu_caption_text = ""
         self._cpu_stream_attempt = False
         self._cpu_deferred_side = None
@@ -10770,7 +10855,7 @@ class Channel:
                 f"{sims.get(other, 0.0):.2f})")
         Channel._split_voice_buffer(self, i)
 
-    def _split_voice_buffer(self, i):
+    def _split_voice_buffer(self, i, *, first=None):
         """Close the first speaker and retain the second speaker's audio exactly once."""
         keep = list(self.buf[i:])
         _head, _tail_sp = self._sp_split(i)
@@ -10778,7 +10863,17 @@ class Channel:
         del self.buf[i:]
         self.buf_n = sum(len(b) for b in self.buf)
         Channel._invalidate_crossing_read(self, i)
-        self.do_final()
+        if first is None:
+            self.do_final()
+        else:
+            text, self.last_lang, self.last_prob, end = first
+            self._tiny_assisted = True
+            current = self._tref
+            try:
+                self._tref = end
+                self.do_final(text=text, lang=self.last_lang)
+            finally:
+                self._tref = current
         # Stop can complete while the head is being recognized. A new turn
         # must never inherit the retained tail under the next session's epoch.
         if (getattr(self, "_sess_epoch", sess.epoch) != sess.epoch
@@ -11976,7 +12071,7 @@ class Channel:
         """One bounded GPU pass on the same utterance, sharing the end-repair budget."""
         # Auto locks the client language later, in finish_utt. An established
         # first turn still gets the same single end repair as a manual turn.
-        opening = (whole and not sess.cust_lang and lang in SUPPORTED
+        opening = (whole and not sess.cust_lang and lang in supported_langs()
                    and lang != sess.staff_lang and getattr(sess, "lang_mode", None) == "auto"
                    and getattr(self, "shared", False) and getattr(self, "resolved", None) == "client"
                    and getattr(self, "rec_lang", None) == lang and getattr(self, "rec_blocks", 0)
@@ -12167,6 +12262,10 @@ class Channel:
     def _finish_tail(self, tail, window, *, evidence=None):
         ""
         rt = (getattr(self, "rec_text", "") or "").strip()
+        if isinstance(asr, asr_tiny.TinyASR) and not rt:
+            # The native full pass owns its context windows and joins them once.
+            return self._asr_pin(tail if tail.size else window, self._forced_lang(),
+                                 other_mic=self._tiny_other_mic)
         try:
             force = self._forced_lang()
         except Exception:                        # noqa: BLE001
@@ -13018,8 +13117,133 @@ class Channel:
         except Exception:                              # noqa: BLE001
             pass
 
-    def _asr_pin(self, aud, forced):
+    def _forget_tiny_opening(self):
+        held = getattr(sess, "tiny_opening", None)
+        if held is not None and held.uid == getattr(self, "utt_id", None):
+            with sess.lock:
+                if sess.tiny_opening is held:
+                    sess.tiny_opening = None
+
+    def _retry_tiny_opening(self):
+        """Called only by the audio owner between turns, never on the socket thread."""
+        held = sess.tiny_opening
+        if held is None or held.uid != self.utt_id:
+            return
+        if held.chosen is None and time.monotonic() < held.expires:
+            return
+
+        def current():
+            return (held.epoch == sess.epoch and self._owner_live() and held.engine is asr
+                    and held.rev + 1 == sess.lang_rev and held.chosen == sess.cust_lang
+                    and sess.staff_lang == held.staff and sess.lang_mode == "manual"
+                    and held.uid == self.utt_id and held.uid not in sess.dropped
+                    and held.uid not in sess.final_ids and not self.speaking
+                    and self.closed_id != held.uid and sess.dialog_state == "wait_client")
+
+        with sess.lock:
+            if held is not sess.tiny_opening:
+                return
+            sess.tiny_opening = None
+            if not held.chosen or not current():
+                return
+            event = dict(type="first_retry", session=held.epoch, rev=sess.lang_rev)
+            if time.monotonic() >= held.expires:
+                hub.broadcast(dict(event, phase="repeat"))
+                return
+            # The same failed audio must not also be prepended to the next speaker.
+            self._drop_tail = None
+            hub.broadcast(dict(event, phase="reading"))
+        try:
+            # Run the usual fixed-pair detector, decoder, text and speaker gates.
+            # Choosing a language cannot turn a staff greeting into a client turn.
+            text, lang, p = self._asr_pin(held.pcm, held.chosen)
+            with sess.lock:
+                if not current() or not text or lang != held.chosen:
+                    return
+            text = strip_bubble_foreign(text, lang, (held.staff, held.chosen)).strip()
+            if not text or text_garbage(text):
+                return
+            p = max(p, text_lang_proof(text, lang))
+            if not _manual_opening(text, lang, p, held.dur):
+                return
+            before = self._tref
+            try:
+                self._tref = held.end
+                self._tiny_assisted = True
+                self.finish_utt(text, lang, p, "client", held.pcm, held.dur,
+                                spans=self._sp_snap)
+            finally:
+                self._tref = before
+        except Exception as exc:
+            dlg_log(f"First utterance retry: {type(exc).__name__}")
+        finally:
+            with sess.lock:
+                if (sess.active and held.epoch == sess.epoch and sess.lang_rev == held.rev + 1
+                        and self._owner_live() and held.uid not in sess.dropped):
+                    # final_ids is set by the translation worker, often later.
+                    entry = getattr(self, "_last_entry", None)
+                    shown = bool(entry and entry.get("id") == held.uid
+                                 and entry.get("role") == "client" and not entry.get("rev_dead"))
+                    hub.broadcast(dict(event, phase="done" if shown else "repeat"))
+
+    def _offer_tiny_languages(self, rev, audio=None, dur=0.):
+        # A decoder worker and the final dialog gate can reject the same turn.
+        # Only offer that turn's choices, once, while its owner is still live.
+        choices = getattr(self, "_tiny_choices", None)
+        if choices is None or getattr(self, "_tiny_asked", False):
+            return
+        turn, revision, codes = choices
+        with sess.lock:
+            if (revision != rev or rev != sess.lang_rev or self.epoch != sess.epoch
+                    or not sess.active or not self._owner_live() or sess.cust_lang
+                    or sess.lang_mode != "auto" or self.utt_id != turn or turn in sess.dropped
+                    or getattr(self, "_tiny_asked", False)):
+                return
+            self._tiny_asked = True
+            sess.lang_suggestions = codes
+            sess.tiny_opening = None
+            if (audio is not None and MIN_FIRST_S * SR <= audio.size <= ASR_WHOLE_S * SR
+                    and dur >= MIN_SPEECH and not self.speaking
+                    and getattr(self, "_own", True) and not getattr(self, "_aux_owned", False)
+                    and not getattr(self, "rec_blocks", 0) and not getattr(self, "_skip_spans", None)
+                    and not getattr(self, "vis_dead", False) and self.closed_id != turn
+                    and sess.dialog_state == "wait_client" and turn not in sess.final_ids):
+                sess.tiny_opening = _TinyOpening(
+                    turn, self.epoch, rev, sess.staff_lang, asr,
+                    time.monotonic() + FIRST_RETRY_TTL, audio.copy(), dur,
+                    self._tref, None)
+            hub.broadcast({"type": "language_uncertain", "session": self.epoch,
+                           "rev": rev, "suggestions": codes, "turn": turn})
+
+    def _asr_pin(self, aud, forced, *, other_mic=None):
         ""
+        if isinstance(asr, asr_tiny.TinyASR):
+            engine = asr
+            rev = sess.lang_rev
+            voiced = getattr(self, "voiced_n", 0) * 512 / SR if other_mic is not None else 0.
+            result = _asr_tr(aud, forced, getattr(self, "cap", None), other_mic=other_mic,
+                             voiced_seconds=voiced)
+            if engine is not asr or rev != sess.lang_rev:
+                return "", None, 0.
+            text, code, score = result
+            invalid = bool(text and (text_lang_conflict(text, (code,), min_foreign=2)
+                                     or text_garbage(text)))
+            if (not sess.cust_lang and sess.lang_mode == "auto"
+                    and len(aud) >= MIN_FIRST_S * SR and not getattr(self, "_tiny_asked", False)):
+                codes = engine.suggestions()
+                if invalid or (not text and engine.empty_reason()[0] in ("uncertain", "weak_text")):
+                    self._tiny_choices = (self.utt_id, rev, codes)
+                    final = other_mic is not None
+                    self._offer_tiny_languages(rev, aud if final else None, voiced)
+                elif text and code != sess.staff_lang and codes:
+                    self._tiny_choices = (self.utt_id, rev, codes)
+            if invalid:
+                return "", None, 0.
+            if other_mic is not None and text and engine.used_other_mic():
+                if not self._owner_live() or self.utt_id in sess.dropped:
+                    return "", None, 0.
+                self._tiny_assisted = True
+            return result
         det_ok = False
 
         if forced is None and self.shared and cpu_product_mode() \
@@ -13543,6 +13767,142 @@ class Channel:
         peak = int(np.argmax(np.abs(corr)))
         return 2 * min(peak, nfft - peak) <= .012 * SR
 
+    def _tiny_aligned(self, side):
+        """Copy a single contiguous peer interval without holding the lock during inference."""
+        stamps = self._buf_t
+        n = len(stamps)
+        if self.buf_pre >= n or n * 512 > ASR_WHOLE_S * SR:
+            return None
+        source = stamps[self.buf_pre:]
+        step = 512 / SR
+        if (any(t is None or not math.isfinite(t) for t in source)
+                or any(abs(y-x-step) > .004 for x,y in zip(source, source[1:]))):
+            return None
+        end = float(source[-1])
+        begin = end - n * step
+        with self._alock:
+            ring = tuple(self._ppcm if side == "a" else self._apcm)
+        if len(ring) < n:
+            return None
+        i = min(range(n-1, len(ring)), key=lambda j: abs(ring[j][1]-end))
+        rows = ring[i-n+1:i+1]
+        if (not abs(rows[0][1]-begin-step) <= .022
+                or any(not abs(r[1]-t) <= .018 for r,t in zip(rows[self.buf_pre:], source))
+                or any(r[2].size != 512 for r in rows)
+                or any(y[0] != x[0]+1 or not abs(y[1]-x[1]-step) <= .004
+                       for x,y in zip(rows, rows[1:]))):
+            return None
+        other = np.concatenate([r[2] for r in rows])
+        if not 0. < np.max(np.abs(other)) < .995:
+            return None
+        return other
+
+    def _tiny_handoff(self, turn):
+        """Split only a verified change from the peer microphone to the current input."""
+        ac = self.ac
+        if (not isinstance(ac, PairEngine) or not self._buf_t or not self._buf_t[-1]
+                or self.turn_cap is None or self.buf_n != len(self._buf_t) * 512
+                or self.buf_n > ASR_WHOLE_S * SR or self.quiet_rescued
+                or ac.profile != sess.mic_profile or self._turn_blk_src not in ("a", "b")):
+            return False
+        window = ac.last_window_t()
+        if window == turn.side_window:
+            return False
+        turn.side_window = window
+        end = self._buf_t[-1]
+        start = max(self.turn_cap, end-7.5)
+        at = ac.handoff_transition(start, end)
+        if (at is not None and at - self.turn_cap >= 2.5
+                and (turn.probed_at is None or at - turn.probed_at > 2.)
+                and (turn.change_at is None or at - turn.change_at > 2.)):
+            turn.change_at = at
+        at = turn.change_at
+        if at is None or not 2.5 <= end-at <= 4.:
+            return False
+        sides = ac.handoff_sides(self.turn_cap, at, end)
+        if not sides or sides[1] != self._turn_blk_src:
+            return False
+        # Bound the extra inference cost to one attempt per transition.
+        turn.probed_at, turn.change_at = at, None
+        old, new = (self._role_for_input(k) for k in sides)
+        if (old == new or (self._cpu_caption_role and self._cpu_caption_role != old)
+                or (sess.dialog_state != "open" and old != "client")):
+            return False
+        previous = self._tiny_aligned(sides[0])
+        if previous is None:
+            return False
+        current = _turn_pcm(self.buf)
+        cut = min(range(self.buf_pre, len(self._buf_t)), key=lambda i: abs(self._buf_t[i]-at)) + 1
+        edges = ac.handoff_edges(previous, current, cut)
+        if edges is None:
+            return False
+        stop, begin = edges
+        lang = turn.pair[int(old == "client")]
+        reply = turn.pair[int(new == "client")]
+        # Two positions are only a trigger. Both speech intervals need
+        # independent, strong language evidence from the respective inputs.
+        code, score = turn.engine.detect(current[cut*512:], turn.pair)
+        if code != reply or not .70 <= score <= 1.:
+            return False
+        code, score = turn.engine.detect(current[:cut*512], turn.pair)
+        if code and code != lang and score >= .60:
+            return False
+        head = previous[:stop*512]
+        code, score = turn.engine.detect(head, turn.pair)
+        if code != lang or not asr_tiny.AUTO_MIN <= score <= 1.:
+            return False
+        text, code, score = self._asr_pin(head, lang)
+        if (not text or code != lang or not asr_tiny.AUTO_MIN <= score <= 1.
+                or turn.engine is not asr or turn.key != _HybridTurn.identity(self)
+                or not self._cpu_caption_ready()):
+            return False
+        self._split_voice_buffer(begin, first=(text, code, score, self._buf_t[stop-1]))
+        return True
+
+    def _tiny_other_mic(self, pcm, pair, code, confidence):
+        """Read the matching final interval only. Never reuse an auxiliary or partial turn."""
+        if (not self.shared or self.aux is None or not self._own or self._aux_owned
+                or not cpu_product_mode() or sess.mic_profile not in AC_DUAL_PROFS or self.ac is None
+                or pair != (sess.staff_lang, sess.cust_lang)
+                or not self._owner_live() or self.utt_id in sess.dropped
+                or self.rec_blocks or self.quiet_rescued or self._cpu_restored
+                or self._skip_spans or not 1.5 * SR <= pcm.size <= ASR_WHOLE_S * SR):
+            return None
+        opening = sess.dialog_state == "wait_client"
+        if not pair[1]:
+            if not opening or sess.lang_mode != "auto" or code is not None:
+                return None
+        elif opening and (sess.lang_mode != "manual" or confidence >= .35):
+            return None
+        src = self._turn_blk_src
+        stamps = self._buf_t
+        n = len(stamps)
+        if src not in ("a", "b") or n * 512 != pcm.size or self.buf_pre >= n:
+            return None
+        end = stamps[-1]
+        if end is None or not math.isfinite(end) or stamps[self.buf_pre] is None:
+            return None
+        begin = end - pcm.size / SR
+        start = max(self.turn_cap or begin, stamps[self.buf_pre] - 512 / SR, begin)
+        stop = min(end, begin + asr_tiny.LID_SAMPLES / SR)
+        horizon, stale = self._src_horizon(self.ac, end)
+        if stale or not self._coord_ready(horizon):
+            return None
+        verify_tail = not opening and pcm.size >= asr_tiny.LID_SAMPLES + asr_tiny.LID_CONTEXT
+        side = self.ac.language_side(start, stop, end, opening=opening, verify_tail=verify_tail)
+        if not side or side == src:
+            return None
+        role = "client" if opening else self.ac.role_for_side(side)
+        if role not in ("staff", "client"):
+            return None
+        target = pair[0 if role == "staff" else 1]
+        if not opening and code == target and confidence >= asr_tiny.PAIR_MIN:
+            return None
+        other = self._tiny_aligned(side)
+        if other is None or np.array_equal(pcm, other):
+            return None
+        return asr_tiny.MicEvidence(target, other, opening, verify_tail)
+
     def _asr_input(self, pcm, hi, *, speech_detail=False, reply=False):
         """One complete source per ASR call. No writes to capture or speaker state."""
         profile = getattr(sess, "mic_profile", None)
@@ -13815,14 +14175,15 @@ class Channel:
 
     def _cpu_caption_ready(self):
         """Display eligibility only. Never let a prefix vote on the final turn."""
+        tiny = isinstance(asr, asr_tiny.TinyASR)
         return (cpu_product_mode() and getattr(self, "speaking", False)
                 and self.shared and self.aux is not None and self.diar is None
                 and self._own and not self._aux_owned
-                and not self.vis and not self.vis_dead and not self.hidden
-                and not self._cpu_caption_role and not self._cpu_restored
+                and (tiny or not self.vis) and not self.vis_dead and not self.hidden
+                and (tiny or not self._cpu_caption_role) and not self._cpu_restored
                 and not self._skip_spans and self.brk_i is None
                 and not (self.rec_lang or self.rec_text or self.rec_blocks)
-                and sess.lang_mode == "manual" and sess.cust_lang and sess.staff_lang
+                and (tiny or (sess.lang_mode == "manual" and sess.cust_lang)) and sess.staff_lang
                 and sess.cust_lang != sess.staff_lang and self._owner_live()
                 and self.utt_id not in sess.dropped)
 
@@ -13830,23 +14191,34 @@ class Channel:
         # Don't call _show: vis, shown, rec_* and live_text influence cuts,
         # language recovery and the empty-final fallback. This is UI only.
         prob = float(prob or 0.)
+        tiny = isinstance(asr, asr_tiny.TinyASR)
+        expected = key[1] if side == "staff" else key[2]
+        if tiny and side == "client" and not expected and lang in tiny_languages.PACK and lang != key[1]:
+            expected = lang
         if (not self._cpu_caption_ready()
                 or key != (self.utt_id, sess.staff_lang, sess.cust_lang)
                 or side not in ("staff", "client")
                 or (side == "staff" and sess.dialog_state != "open")
-                or lang != (key[1] if side == "staff" else key[2])
-                or not text or not PIN_TEXT_TRUST <= prob <= 1.
+                or lang != expected
+                or (tiny and self._cpu_caption_role and self._cpu_caption_role != side)
+                or not text or not (.20 if tiny else PIN_TEXT_TRUST) <= prob <= 1.
                 or text_garbage(text)):
             return
-        disp = strip_latin_intruders(text, key[1:])
+        disp = strip_latin_intruders(text, (key[1], key[2] or lang))
+        if tiny and disp == self._cpu_caption_text:
+            return
         if (not text_lang_proof(disp, lang) or self._text_authority(side, disp) != side
                 or (side == "staff" and not _staff_source_ok(disp, lang))):
             return
+        first = not self._cpu_caption_role
         self._cpu_caption_role = side
-        if getattr(asr, "cpu_hybrid", False):
+        if tiny or getattr(asr, "cpu_hybrid", False):
             self._cpu_caption_text = disp
         tag = dict(chan=side, id=self.utt_id, session=self.epoch)
-        hub.broadcast(dict(type="listen", **tag, on=True))
+        if first:
+            hub.broadcast(dict(type="listen", **tag, on=True))
+        if tiny:
+            tag["revision"] = True
         hub.broadcast(dict(type="partial", **tag, text=disp, lang=lang, lang_prob=prob))
 
     def _cpu_caption(self, side, *, warm=False):
@@ -14003,6 +14375,8 @@ class Channel:
 
         cpu = asr.device not in ("cuda", "vulkan")
         live = (not cpu) or self._cpu_live()
+        if isinstance(asr, asr_tiny.TinyASR):
+            return  # TinyPreview owns partials independently of the MT queue.
         if cpu and cpu_product_mode() and self.shared and CM_ON and not CM_LIVE:
             # A pair cannot close on a short breath. Preview only active
             # speech, leaving the actual chunk boundaries and MT unchanged.
@@ -15101,6 +15475,7 @@ class Channel:
     def do_final(self, text=None, lang=None):
         ""
         self._t_final0 = time.monotonic()
+        _end_tiny(self)
         if (text is None and self.buf_n >= 6*SR and getattr(self, "_pause_end", None)
                 and self._pause_end == self.utt_id):
             separated = None
@@ -16740,7 +17115,7 @@ class Channel:
                         f"язык не меняется")
                 hub.broadcast({"type": "dialog", "state": "open"})
             else:
-                good = (dur >= MIN_FIRST_S and lang in SUPPORTED
+                good = (dur >= MIN_FIRST_S and lang in supported_langs()
                         and prob >= MIN_FIRST_CONF
                         and (lang != sess.staff_lang or lang == sess.cust_lang)
 
@@ -16752,8 +17127,11 @@ class Channel:
                     dlg_log(f"wait_client: drop ({dur:.1f} s, det={lang}, "
                             f"prob={prob:.2f})")
 
+                    if (isinstance(asr, asr_tiny.TinyASR) and dur >= MIN_FIRST_S
+                            and lang and lang != sess.staff_lang):
+                        self._offer_tiny_languages(lang_rev0, audio, dur)
                     short_only = self._short_only_drop(lang, prob, dur, text)
-                    if short_only:
+                    if short_only and not getattr(self, "_tiny_asked", False):
                         sess.short_drops += 1
                         dlg_log(f"wait_client: короткая фраза #{sess.short_drops} "
                                 f"({dur:.1f} с) — подсказка «говори длиннее»")
@@ -16764,12 +17142,14 @@ class Channel:
                     return
                 with sess.lock:
 
-                    if sess.lang_rev != lang_rev0:
+                    if sess.lang_rev != lang_rev0 or getattr(self, "_sess_epoch", sess.epoch) != sess.epoch:
                         dlg_log(f"wait_client: язык сменился во время фразы "
                                 f"{entry_id} — коммит устарел")
                         hub.broadcast({"type": "dropped", "id": entry_id})
                         return
                     sess.cust_lang = lang
+                    sess.lang_suggestions = ()
+                    sess.tiny_opening = None
                     sess.lang_rev += 1
                     sess.short_drops = 0
                 hint_save(lang)
@@ -16785,7 +17165,9 @@ class Channel:
                 dlg_log(f"unlocked: client language locked to {lang} "
                         f"({dur:.1f} s, prob={prob:.2f})")
                 hub.broadcast({"type": "dialog", "state": "open"})
-                hub.broadcast({"type": "lang", "lang": lang, "auto": True})
+                hub.broadcast({"type": "lang", "lang": lang, "auto": True,
+                               "session": getattr(self, "_sess_epoch", sess.epoch),
+                               "rev": sess.lang_rev, "locked": _language_locked()})
 
         db = None
         if STAFF_LOUD and self.shared and sess.cust_lang is not None:
@@ -17192,9 +17574,11 @@ class Channel:
                     return
             elif sess.cust_lang is None:
 
-                if (lang in SUPPORTED and prob >= LOCK_CONF and lang != sess.staff_lang
+                if (lang in supported_langs() and prob >= LOCK_CONF and lang != sess.staff_lang
                         and self._auto_lock_ok(lang, prob, dur, text)):
                     sess.cust_lang = lang
+                    sess.lang_suggestions = ()
+                    sess.tiny_opening = None
                     hint_save(lang)
                     _asr_currency_words()
                     detected = lang
@@ -17555,18 +17939,19 @@ class Channel:
 
                 sess.staff_confirmed = True
                 sess._staff_check = None
-            if role == "client" and not getattr(self, "quiet_rescued", False):
+            assisted = getattr(self, "_tiny_assisted", False)
+            if role == "client" and not assisted and not getattr(self, "quiet_rescued", False):
 
                 self._tw_ref_add()
             ac = getattr(self, "ac", None)
             if ac is not None and clock_lesson is None and not getattr(self, "quiet_rescued", False):
 
                 self._soft_pair_teach(role, lang, prob, sp_info)
-            if self.stereo is not None and clock_lesson is None and not self.quiet_rescued:
+            if self.stereo is not None and clock_lesson is None and not self.quiet_rescued and not assisted:
 
                 self.stereo.learn(role)
 
-            if (STAFF_LOUD and self.shared and role == "staff" and clock_lesson is None
+            if (STAFF_LOUD and self.shared and role == "staff" and clock_lesson is None and not assisted
                     and db is not None):
                 _thr, _margin, _why = _loud_gate_state(sess.mic_class_eff)
                 with _LVL_LOCK:
@@ -17595,7 +17980,8 @@ class Channel:
                             f"{_STAFF_LVL['db']:.1f} dB "
                             f"(n={_STAFF_LVL['n']}{lg})")
         if detected:
-            hub.broadcast({"type": "lang", "lang": detected, "auto": True})
+            hub.broadcast({"type": "lang", "lang": detected, "auto": True,
+                           "session": sess.epoch, "rev": sess.lang_rev, "locked": _language_locked()})
         t0 = getattr(self, "_t_final0", None)
         if t0 is not None:
 
@@ -19727,6 +20113,7 @@ def build_catalog() -> list[dict]:
         g, c = hwmod.MEM.get("asr_nemotron", (round(s * 1.3 + 0.9, 1),
                                               round(s * 1.2 + 1.0, 1)))
         return {"id": "asr_nemotron", "kind": "asr", "name": "Nemotron ASR 0.6B",
+                "languages": len(SUPPORTED),
                 "note": "язык речи закрепляет программа: чужих языков в тексте нет",
                 "size_gb": round(s, 2),
                 "quant": _quant_of([model_trust.models().path("asr_nemotron")] if s else []) or "Q8_0",
@@ -19734,8 +20121,14 @@ def build_catalog() -> list[dict]:
                 "cpu_gb": c,
                 "exists": s > 0.05}
 
+    tiny = {"id": asr_tiny.MODEL_ID, "kind": "asr", "name": "TinyASR",
+            "languages": len(tiny_languages.LANGUAGES), "cpu_only": True,
+            "note": "TinyASR + TinyLID", "quant": "INT4", "size_gb": round(sum(
+                f["size"] for f in model_trust.models().files[asr_tiny.MODEL_ID]) / 2**30, 2),
+            "gpu_gb": 0., "cpu_gb": .35, "exists": True}
     return _model_downloads.details([diar_e(),
             nem_e(),
+            *([tiny] if asr_tiny.available() else []),
             mt_e(hwmod.MT_LITE, "Index 2B", "переводчик для процессора и видеокарт с небольшим объёмом памяти"),
             mt_e(hwmod.MT_MID, "Hy-MT2 7B", "баланс скорости и качества"),
             mt_e(hwmod.MT_HEAVY, "Index 9B", "переводчик с приоритетом качества"),
@@ -19881,6 +20274,7 @@ def _close_bubble(uid, chan) -> None:
             if str((getattr(ch, "_last_entry", None) or {}).get("id")) in removed:
                 ch._last_entry = None
             if same(ch.utt_id):
+                Channel._forget_tiny_opening(ch)
                 ch.closed_id = uid
                 ch._pend_voice = None
                 ch._bind_cand = None
@@ -20047,6 +20441,14 @@ def do_load(msg: dict):
     # Resolve the translator before stopping a working session. An older
     # client can omit its choice even on a machine with only Index 2B.
     from .hw import MT_LITE, MT_BY_SIZE
+    # An omitted selection uses the normal-mode default. Performance mode
+    # uses Nemotron even when the ASR itself is placed on the CPU.
+    tiny = (new_mode or EXEC_MODE) == "cpu" and msg.get("asr_model") != "asr_nemotron"
+    if tiny and (not asr_tiny.available() or not any(
+            e["id"] == asr_tiny.MODEL_ID and e["exists"] for e in CATALOG)):
+        notice("load_first")
+        return
+    msg = dict(msg, asr_model=asr_tiny.MODEL_ID if tiny else "asr_nemotron")
     if (new_mode or EXEC_MODE) == "cpu":
         msg = dict(msg, mt_model=MT_LITE)
     if CATALOG:
@@ -20101,6 +20503,17 @@ def do_load(msg: dict):
     _model_selection = {k: msg[k] for k in (
         "asr_model", "asr_dev", "mt_model", "mt_dev", "vp", "vp_dev", "diar", "diar_dev")
         if isinstance(msg.get(k), str)}
+    allowed = supported_langs()
+    with sess.lock:
+        if sess.staff_lang not in allowed:
+            prior = CFG["langs"].get("staff")
+            sess.staff_lang = prior if prior in allowed else "ja"
+            hub.broadcast({"type": "state", "staff_lang": sess.staff_lang})
+        if any(c and c not in allowed for c in (sess.cust_lang, sess.cust_lang_pending)):
+            sess.cust_lang = sess.cust_lang_pending = None
+            sess.lang_mode = "auto"
+            sess.lang_rev += 1
+            hub.broadcast({"type": "lang", "lang": None, "auto": True, "rev": sess.lang_rev})
     if EXEC_MODE == "standard":
         _performance_selection = dict(_model_selection)
     reset_nemotron_probe()
@@ -20127,6 +20540,7 @@ def do_load(msg: dict):
     hub.broadcast({"type": "status", "loading": True, "ready": False,
                    "load_state": dict(load_state), "load_epoch": load_epoch,
                    "execution_mode": EXEC_MODE, "errors": [],
+                   "full_langs": allowed, "auto_language": not _manual_cpu(),
                    "model_selection": dict(_model_selection)})
     threading.Thread(target=_run_load_worker, daemon=True,
                      args=(load_epoch, dict(msg))).start()
@@ -20388,7 +20802,10 @@ def _verify_selection(msg: dict, cpu: bool):
     if key not in model_trust.SHAPES:
         raise model_trust.ModelError("mt")
     store.verify(key, directory, directory=True)
-    store.verify("asr_nemotron", ROOT / files.get("asr_nemotron", "models/asr-nemotron"), directory=True)
+    if cpu and msg.get("asr_model") == asr_tiny.MODEL_ID:
+        store.verify(asr_tiny.MODEL_ID, ROOT / "models/asr-tinyasr", directory=True)
+    else:
+        store.verify("asr_nemotron", ROOT / files.get("asr_nemotron", "models/asr-nemotron"), directory=True)
     store.verify("silero", ROOT / files["vad"])
     if not cpu:
         store.verify("langid", ROOT / files.get("langid", "models/langid"), directory=True)
@@ -20423,10 +20840,15 @@ def _load_worker(epoch: int, msg: dict):
         return
     eng = None
     try:
-        eng = _load_nemotron(
-            m, msg,
-            threads=int(cpu_t.get("asr_threads") or 0),
-            lid=not cpu_product_mode())
+        tiny = cpu_product_mode() and msg.get("asr_model") == asr_tiny.MODEL_ID
+        if tiny:
+            eng = asr_tiny.TinyASR(cpu_t.get("asr_threads"))
+            eng.prepare(sess.staff_lang, sess.cust_lang)
+        else:
+            eng = _load_nemotron(
+                m, msg,
+                threads=int(cpu_t.get("asr_threads") or 0),
+                lid=not cpu_product_mode())
         if eng is None:
             raise RuntimeError("распознаватель не загрузился: Nemotron ASR "
                                "(весов models/asr-nemotron или библиотеки "
@@ -20435,7 +20857,7 @@ def _load_worker(epoch: int, msg: dict):
             asr = eng
             load_state["asr"] = "ready"
             _asr_currency_words()
-            notice("asr_nemotron")
+            notice("asr_tiny" if tiny else "asr_nemotron")
         else:
 
             _close_engine(eng)
@@ -20565,6 +20987,7 @@ def _load_worker(epoch: int, msg: dict):
                     parallel=CFG["mt"].get("parallel", "auto"))
         if cpu_t:
             new_mt.http_threads = 3  # one inference, a control request and health
+        new_mt.speech_codes = tiny_languages.LANGUAGES if tiny else SUPPORTED
         model_trust.models().verify_translation(new_mt.model)
         new_mt.start()
         if fresh():
@@ -21206,6 +21629,9 @@ def status_payload() -> dict:
     # and converted into 90% of the card by the installer policy.
     budget = round(free, 2) if cuda or (not cpu_product_mode() and g["kind"] == "nvidia") else None
     return {"ready": models_ready(), "loading": loading,
+            "full_langs": supported_langs(),
+            "auto_language": not _manual_cpu(),
+            "lang_locked": _language_locked(),
             "load_state": dict(load_state),
             "load_epoch": load_epoch,
             "model_selection": dict(_model_selection),
@@ -21303,6 +21729,61 @@ def _mark_guide_seen() -> None:
     except OSError:
         # A read-only installation must still reach microphone setup.
         pass
+
+# The desktop WebView is private. Persist only the operator's explicit ordering,
+# never a detection result, a list of suggestions or a conversation language.
+_order_path = ROOT / "runtime" / "customer-order.json"
+_ORDER_BYTES = 1024
+
+def _read_customer_order():
+    try:
+        with _order_path.open("rb") as f:
+            data = f.read(_ORDER_BYTES + 1)
+        if len(data) <= _ORDER_BYTES:
+            order = json.loads(data)
+            if tiny_languages.valid_customer_order(order):
+                return order
+    except (OSError, ValueError, RecursionError):
+        pass
+    return []
+
+@app.post("/api/customer-order")
+async def customer_order_settings(request: Request):
+    import tempfile
+    if (request.url.hostname not in ("127.0.0.1", "localhost", "::1")
+            or request.headers.get("origin") != str(request.base_url).rstrip("/")
+            or request.headers.get("x-localstaff") != "customer-order"
+            or request.headers.get("content-type", "").split(";")[0] != "application/json"
+            or request.headers.get("sec-fetch-site", "same-origin") != "same-origin"):
+        return Response(status_code=403)
+    try:
+        body = bytearray()
+        async for chunk in request.stream():
+            if len(body) + len(chunk) > _ORDER_BYTES:
+                return Response(status_code=413)
+            body.extend(chunk)
+        order = json.loads(body)
+    except (ValueError, RecursionError):
+        return Response(status_code=400)
+    if order != [] and not tiny_languages.valid_customer_order(order):
+        return Response(status_code=422)
+    if sess.active:
+        return Response(status_code=409)
+    tmp = None
+    try:
+        _order_path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=_order_path.parent, delete=False) as f:
+            tmp = Path(f.name)
+            f.write(json.dumps(order, separators=(",", ":")).encode("ascii"))
+        os.replace(tmp, _order_path)
+    except OSError:
+        if tmp:
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
+        return Response(status_code=500)
+    return Response(status_code=204)
 
 _dict_path = ROOT / "runtime" / "anglicisms.json"
 try:
@@ -21519,6 +22000,9 @@ async def ws_endpoint(ws: WebSocket):
             "performance_selection": dict(_performance_selection),
             "diar_required": not NO_DIAR,
             "active": sess.active, "staff_lang": sess.staff_lang,
+            "lang_suggestions": sess.lang_suggestions if sess.active and not sess.cust_lang else (),
+            "lang_turn": (getattr(sess.tiny_opening, "uid", None)
+                          if sess.active and not sess.cust_lang else None),
             "cust_lang": sess.cust_lang, "mic_mode": sess.mic_mode,
             "mic_profile": sess.mic_profile,
 
@@ -21533,6 +22017,8 @@ async def ws_endpoint(ws: WebSocket):
             "diar_gpu": diar_gpu,
             "devices": list_input_devices(),
             "quick_langs": [c for c in CFG["langs"].get("quick", []) if c in supported_langs()],
+            "customer_order": tiny_languages.CUSTOMER_ORDER,
+            "saved_customer_order": _read_customer_order(),
             "full_langs": supported_langs(),
 
             "audio": {"sr": SR, "dtype": "float32", "ch": 1, "block": BLOCK},
@@ -21561,10 +22047,11 @@ async def ws_endpoint(ws: WebSocket):
 
 def _asr_currency_words():
     ""
-    if isinstance(asr, NemotronASR):
+    if isinstance(asr, (NemotronASR, asr_tiny.TinyASR)):
         asr.english_hints = sess.anglicisms.hints
         asr.dialog_languages = ((sess.staff_lang, sess.cust_lang)
-                                if sess.cust_lang and sess.staff_lang else ())
+                                if (sess.cust_lang and sess.staff_lang)
+                                or isinstance(asr, asr_tiny.TinyASR) else ())
     if not (CUR_ASR_BOOST and asr is not None):
         return
     try:
@@ -21669,47 +22156,47 @@ def handle_cmd(msg: dict):
         _asr_currency_words()
         hub.broadcast({"type": "state", "staff_lang": sess.staff_lang})
     elif cmd == "cust_lang":
-
-        # recording — a live language change is rejected without altering
-        # the pair; selection happens before Start, and a real Stop clears it
-        if cpu_product_mode() and sess.active:
-            notice("lang_locked")
-            hub.broadcast({"type": "lang", "lang": sess.cust_lang,
-                           "auto": sess.lang_mode == "auto",
-                           "rev": sess.lang_rev,
-
-                           "mode": sess.lang_mode,
-                           "locked": True})
-            return
-
-        code = msg.get("lang") or ""
-        if code:
-            code = norm_lang(str(code))
-            if code not in supported_langs():
-                dlg_log(f"cust_lang: «{msg.get('lang')}» не в списке "
-                        f"поддерживаемых — выбор проигнорирован")
-                hub.broadcast({"type": "lang", "lang": sess.cust_lang,
-                               "auto": sess.lang_mode == "auto",
-                               "rev": sess.lang_rev,
-                               "mode": sess.lang_mode,
-                               "locked": cpu_product_mode()
-                                         and sess.active})
-                return
+        # Auto-confirmation and manual selection race on the first turn.
+        # Check and set under the same lock used for the auto commit.
+        raw = msg.get("lang") or ""
+        code = norm_lang(str(raw)) if raw else None
         with sess.lock:
-            sess.cust_lang_pending = code or None
-            sess.lang_mode = "manual" if code else "auto"
-            sess.cust_lang = code or None
-            sess.lang_rev += 1
-            sess.short_drops = 0
-
-        if code:
-            hint_save(code)
-        retranslate("cust_lang")
-        _asr_currency_words()
+            if "turn" in msg and (not sess.active or msg.get("session") != sess.epoch
+                                  or msg.get("rev") != sess.lang_rev):
+                return
+            locked = _language_locked()
+            accepted = not locked and (not raw or code in supported_langs())
+            ask_again = False
+            if accepted:
+                first = getattr(sess, "tiny_opening", None)
+                sess.tiny_opening = None
+                if (code and sess.active and tiny_selected() and not sess.cust_lang
+                        and sess.lang_mode == "auto"
+                        and (sess.lang_suggestions or first or msg.get("turn") is not None)):
+                    if (first and first.epoch == sess.epoch and first.rev == sess.lang_rev
+                            and first.uid == msg.get("turn", first.uid)
+                            and first.engine is asr and time.monotonic() < first.expires
+                            and code != sess.staff_lang and first.staff == sess.staff_lang
+                            and first.uid not in sess.dropped and first.uid not in sess.final_ids):
+                        sess.tiny_opening = first._replace(chosen=code)
+                    else:
+                        ask_again = True
+                sess.cust_lang_pending = sess.cust_lang = code
+                sess.lang_suggestions = ()
+                sess.lang_mode = "manual" if code else "auto"
+                sess.lang_rev += 1
+                sess.short_drops = 0
+                _asr_currency_words()
+        if locked:
+            notice("lang_locked")
+        if accepted:
+            if code:
+                hint_save(code)
+            retranslate("cust_lang")
         hub.broadcast({"type": "lang", "lang": sess.cust_lang,
-                       "auto": sess.lang_mode == "auto",
+                       "auto": sess.lang_mode == "auto", "session": sess.epoch,
                        "rev": sess.lang_rev, "mode": sess.lang_mode,
-                       "locked": cpu_product_mode() and sess.active})
+                       "locked": _language_locked(), **({"repeat": True} if ask_again else {})})
     elif cmd == "ui_lang":
         if msg.get("lang") in ("ru", "ja", "en"):
             sess.ui_lang = msg["lang"]
@@ -21879,8 +22366,9 @@ def do_start(msg: dict):
     if cpu_product_mode():
         raw = str(msg.get("cust_lang") or "").strip()
         pick0 = norm_lang(raw) if raw else ""
-        if (not raw or pick0 in ("", "auto", "__manual")
-                or pick0 not in supported_langs()):
+        auto = tiny_selected() and raw in ("", "auto")
+        if not auto and (not raw or pick0 in ("", "auto", "__manual")
+                         or pick0 not in supported_langs()):
             notice("lang_required")
             dlg_log(f"start(cpu): язык клиента не выбран "
                     f"(raw=«{raw[:24]}»)")
@@ -21915,6 +22403,9 @@ def do_start(msg: dict):
             return
 
     snap = (sess.cust_lang_pending, sess.lang_mode)
+    if tiny_selected() and "cust_lang" in msg and msg.get("cust_lang") in ("", "auto", None):
+        snap = (None, "auto")
+        msg = dict(msg, cust_lang="")
 
     do_stop(silent=True, vp_park=False)
     with sess.lock:
@@ -21922,6 +22413,9 @@ def do_start(msg: dict):
         if sess.lang_mode == "auto":
             sess.cust_lang = None
         pend, pmode = snap
+        if tiny_selected() and pmode == "auto":
+            sess.lang_mode = "auto"
+            sess.cust_lang_pending = sess.cust_lang = None
         if pend in supported_langs() and pmode == "manual":
             sess.cust_lang_pending = pend
             sess.lang_mode = "manual"
@@ -21941,6 +22435,9 @@ def do_start(msg: dict):
                         f"поддерживаемых — сохранён прежний выбор")
         # Freeze one settings snapshot for recognition, translation and round trip.
         sess.anglicisms = _dictionary or Dictionary([])
+        if isinstance(asr, asr_tiny.TinyASR):
+            order = msg["customer_order"] if "customer_order" in msg else _read_customer_order()
+            asr.customer_weights = asr_tiny.customer_weights(order)
     _asr_currency_words()
     _probe_stop()
     dlg_log("=== new session (START) ===")
@@ -22035,10 +22532,10 @@ def do_start(msg: dict):
                        "session": sess.epoch})
 
     hub.broadcast({"type": "lang", "lang": sess.cust_lang,
-                    "auto": False, "rev": sess.lang_rev,
+                    "auto": sess.lang_mode == "auto", "rev": sess.lang_rev,
                     "mode": sess.lang_mode,
 
-                   "locked": cpu_product_mode()})
+                   "locked": _language_locked()})
 
     hub.broadcast({"type": "dialog", "state": "wait_client"})
 

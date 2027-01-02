@@ -2,11 +2,15 @@
 ""
 from __future__ import annotations
 
+import gzip
+import hashlib
 import os
 import re
 import shutil
 import subprocess
+import tempfile
 import time
+import zlib
 from pathlib import Path
 
 from . import downloader as dl
@@ -210,6 +214,54 @@ def install_zip_files(art: dict, root: Path, rep: Report) -> tuple[bool, dict]:
                           f"llama.cpp {hook.split(':', 1)[1]} (CUDA)\n")
     return True, m("done")
 
+def _install_gzip(f: dict, root: Path, dest: Path, prog, off: int):
+    """Verify each archive before reading it, then verify the bounded output."""
+    from .model_trust import safe_destination
+    packed = dest.with_name(dest.name + ".gz")
+    if not safe_destination(root, packed):
+        return False, m("sha_diff")
+    why = m("sha_diff")
+    for url, pin in zip(f["url"], f["gzip"], strict=True):
+        if prog.stopped():
+            return False, m("stopped")
+        ok, why = dl.download([url], packed, size=pin["size"], sha256=pin["sha256"],
+                              progress=prog, pack_dir=pack_dir(root), base_offset=off)
+        if not ok:
+            if prog.stopped():
+                return False, m("stopped")
+            # A partial gzip stream from one host cannot resume on another.
+            packed.with_name(packed.name + ".part").unlink(missing_ok=True)
+            continue
+        stage = None
+        try:
+            digest = hashlib.sha256()
+            left = f["size"]
+            with gzip.open(packed, "rb") as src, tempfile.NamedTemporaryFile(
+                    dir=dest.parent, delete=False) as out:
+                stage = Path(out.name)
+                while left and not prog.stopped():
+                    block = src.read(min(left, 1 << 20))
+                    if not block:
+                        break
+                    left -= len(block)
+                    digest.update(block)
+                    out.write(block)
+                if prog.stopped():
+                    return False, m("stopped")
+                if left or src.read(1) or digest.hexdigest() != f["sha256"]:
+                    return False, m("sha_diff")
+            if not safe_destination(root, dest) or prog.stopped():
+                return False, m("stopped") if prog.stopped() else m("sha_diff")
+            os.replace(stage, dest)
+            return True, "ok"
+        except (EOFError, gzip.BadGzipFile, zlib.error):
+            return False, m("sha_diff")
+        finally:
+            if stage:
+                stage.unlink(missing_ok=True)
+            packed.unlink(missing_ok=True)
+    return False, why
+
 def install_files(art: dict, root: Path, rep: Report) -> tuple[bool, dict]:
     ""
     prog = dl.Progress(art["id"], rep.cb, stop=rep.stop)
@@ -219,6 +271,7 @@ def install_files(art: dict, root: Path, rep: Report) -> tuple[bool, dict]:
         if prog.stopped():
             return False, m("stopped")
         dest = ic.rpath(root, f["path"])
+        transfer = f["gzip"][0]["size"] if f.get("gzip") else f.get("size")
         if f["path"].startswith("models/"):
             from .model_trust import safe_destination
             if not safe_destination(root, dest):
@@ -228,7 +281,7 @@ def install_files(art: dict, root: Path, rep: Report) -> tuple[bool, dict]:
                 and dest.stat().st_size == f.get("size")):
             prog.update(off, None, m("checking"))
             if dl.verify(dest, f["size"], f["sha256"], None, None, cancelled=prog.stopped)[0]:
-                off += f["size"]
+                off += transfer
                 prog.update(off, None, m("already"))
                 written.append(f["path"])
                 continue
@@ -248,14 +301,17 @@ def install_files(art: dict, root: Path, rep: Report) -> tuple[bool, dict]:
             if not f.get("url"):
                 return False, m("copy_missing", path=f["copy"])
 
-        ok, why = dl.download(f.get("url") or art.get("mirrors") or [], dest,
-                              size=f.get("size"), sha256=f.get("sha256"),
-                              head=f.get("head"), tail=f.get("tail"),
-                              progress=prog, pack_dir=pack_dir(root),
-                              base_offset=off)
+        if f.get("gzip"):
+            ok, why = _install_gzip(f, root, dest, prog, off)
+        else:
+            ok, why = dl.download(f.get("url") or art.get("mirrors") or [], dest,
+                                  size=f.get("size"), sha256=f.get("sha256"),
+                                  head=f.get("head"), tail=f.get("tail"),
+                                  progress=prog, pack_dir=pack_dir(root),
+                                  base_offset=off)
         if not ok:
             return False, m("err_file", file=Path(f["path"]).name, why=plain(why))
-        off += dest.stat().st_size
+        off += transfer or dest.stat().st_size
         written.append(f["path"])
     return True, m("ok_files", n=len(written))
 

@@ -1,4 +1,4 @@
-# Build Local STAFF 0.1.1 on Windows x64
+# Build Local STAFF 0.1.5 on Windows x64
 
 Use a new, short, writable local path and a standard account. Keep your
 development checkout separate from any installed copy. Run the commands in
@@ -13,6 +13,9 @@ PowerShell from the top of the source tree. Stop at any error.
 * Extract the x64 w64devkit 2.12.1 distribution into
   `tmp/prbuild/w64devkit`, including its bin directory and runtime notices.
   Add its bin directory to this PowerShell session's PATH.
+* The [TinyASR source](brand/audio-core/vendor/tinyasr) ships with the Rust
+  audio extension. See the [local changes](brand/audio-core/vendor/tinyasr/CHANGES.md).
+  Cargo builds this copy with the extension. No speech model is needed to compile it.
 * Obtain an unmodified Git checkout of
   [Prism Download Manager](https://github.com/FortoGraphy/prism-download-manager)
   in `tmp/prism-src`. The build exports the exact commit below into
@@ -59,6 +62,8 @@ opening a microphone.
 ```powershell
 & .\runtime\python\python.exe -B -X utf8 scripts/tests/test_model_trust.py
 & .\runtime\python\python.exe -B -X utf8 scripts/tests/test_model_download.py
+& .\runtime\python\python.exe -B -X utf8 scripts/tests/test_tinyasr.py
+& .\runtime\python\python.exe -B -X utf8 scripts/tests/test_tiny_download.py
 & .\runtime\python\python.exe -B -X utf8 scripts/tests/test_hybrid_native.py
 & .\runtime\python\python.exe -B -X utf8 scripts/tests/test_hybrid_prefix.py
 & .\runtime\python\python.exe -B -X utf8 scripts/tests/test_inline_id.py
@@ -72,8 +77,9 @@ the Rust extension first to exercise its [alignment checks](docs/ENGINE.md#what-
 The [Windows workflow](.github/workflows/windows.yml) uses GitHub-hosted
 runners. Select **Run workflow** on `main` with signing unchecked for a build
 check. It also runs on changes to the workflow, native build sources, version
-or release checker on `main`. The build tests the installer without speech
-models or microphone input. It checks the three native version resources
+or release checker on `main`. The build tests the installer, model integrity,
+TinyASR and first-turn language selection without model weights or microphone
+input. It checks the three native version resources
 with `-RequireMetadata` and records their SHA-256 digests in the run summary.
 The hash of an unsigned native file will change when it is signed.
 
