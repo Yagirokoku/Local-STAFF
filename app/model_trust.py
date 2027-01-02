@@ -16,7 +16,7 @@ import threading
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-MANIFEST_SHA256 = "5e7521c9d3f67e8b45d51f32308d8775f74b6f7e480d4dea36908fb7ad5ba06a"
+MANIFEST_SHA256 = "eaeae6316406795fc17cdb05476ee1444b76d50688cb11aac8f1648d2e0813ff"
 WHEELS_SHA256 = "375983ea5891a084a73c757614135e904852b7fd454429ca368e1339e3ed7904"
 
 # Original author, publisher of the specific files when different.

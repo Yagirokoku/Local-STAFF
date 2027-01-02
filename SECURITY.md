@@ -13,7 +13,7 @@ Leave out voice samples, conversations, keys, user names and unredacted logs.
   A checksum stored next to a compromised archive can also be replaced.
   Verify the publisher and compare hashes against an independently trusted
   release record. For example, in PowerShell run
-  `Get-ChildItem -File 'Local-STAFF-0.1.0-windows-x64*.zip' | Get-FileHash -Algorithm SHA256`.
+  `Get-ChildItem -File 'Local-STAFF-0.1.1-windows-x64*.zip' | Get-FileHash -Algorithm SHA256`.
 * Use an ordinary Windows account and a private, writable folder on a local drive.
   Keep Windows, WebView2, your graphics driver and antivirus updated.
   Do not run from a shared writable directory or grant exceptions to blocked files.

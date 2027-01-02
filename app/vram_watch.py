@@ -47,20 +47,20 @@ def _sample(total_mb, pids, used, dedicated, shared):
 class Counters:
     """One PDH query, independent of the user's Windows display language."""
 
-    def __init__(self):
+    def __init__(self, *, paths=None):
         self._dll = ct.WinDLL("pdh.dll", winmode=0x800)  # System32
         self._query = ct.c_void_p()
         self._counters = []
         if self._dll.PdhOpenQueryW(None, None, ct.byref(self._query)):
             raise OSError("PDH unavailable")
         try:
-            for path in (r"\GPU Adapter Memory(*)\Dedicated Usage",
-                         r"\GPU Process Memory(*)\Dedicated Usage",
-                         r"\GPU Process Memory(*)\Shared Usage"):
+            for path in paths or (r"\GPU Adapter Memory(*)\Dedicated Usage",
+                                  r"\GPU Process Memory(*)\Dedicated Usage",
+                                  r"\GPU Process Memory(*)\Shared Usage"):
                 h = ct.c_void_p()
                 if self._dll.PdhAddEnglishCounterW(self._query, path, None, ct.byref(h)):
-                    if len(self._counters) != 2:
-                        raise OSError("GPU counters unavailable")
+                    if paths or len(self._counters) != 2:
+                        raise OSError("Performance counters unavailable")
                     h = None  # Shared usage may be unavailable on older drivers.
                 self._counters.append(h)
         except Exception:
@@ -82,10 +82,14 @@ class Counters:
         return {rows[i].name: rows[i].counter.value for i in range(count.value)
                 if rows[i].name and rows[i].counter.status in (0, 1)}
 
-    def sample(self, total_mb, pids):
-        if self._dll.PdhCollectQueryData(self._query):
+    def read(self):
+        if not self._query or self._dll.PdhCollectQueryData(self._query):
             return None
-        return _sample(total_mb, pids, *(self._values(h) if h else {} for h in self._counters))
+        return tuple(self._values(h) if h else {} for h in self._counters)
+
+    def sample(self, total_mb, pids):
+        rows = self.read()
+        return _sample(total_mb, pids, *rows) if rows else None
 
     def close(self):
         if self._query:

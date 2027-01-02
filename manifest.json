@@ -1,6 +1,6 @@
 {
  "manifest_version": 1,
- "app_version_hint": "0.1.0",
+ "app_version_hint": "0.1.1",
  "generated_by": "scripts/make_manifest.py",
  "boot_port": 8755,
  "python": {

@@ -6,7 +6,7 @@ import hashlib
 import os
 import re
 import threading
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 import numpy as np
@@ -24,6 +24,7 @@ MIN_AUDIO = 1600
 MIN_LID = 8000
 
 TRUST_P = 0.86
+INLINE_TRUST_P = 0.95
 
 def _reject_tail(text: str) -> str:
     ""
@@ -84,6 +85,53 @@ def normalize_want(device) -> str:
     ""
     w = str(device or "cpu").strip().lower()
     return w if w in ("cpu", "gpu", "igpu", "vulkan", "cuda") else "cpu"
+
+_token_tap = threading.local()
+
+class CpuProbeRead:
+    """Transfer one successful language probe to the matching ordinary read."""
+
+    def __init__(self):
+        self.saved = None
+
+    @contextmanager
+    def bind(self, *, record=False):
+        previous = getattr(_token_tap, "probe", None)
+        _token_tap.probe = self, record
+        try:
+            yield
+        finally:
+            _token_tap.probe = previous
+
+    def covers(self, code, size, minimum):
+        if not self.saved:
+            return False
+        key, res = self.saved
+        return (key[1] == code and key[3] == size and res.tokens
+                and minimum <= decode_p(res) <= 1.)
+
+    def match(self, model, code, vocab, pcm, record):
+        # The result is materialized by the binding. Keep no audio or model
+        # reference between reads. Only a matching pin gets a single attempt.
+        key = (id(model), code, tuple(vocab or ()), pcm.size, hashlib.sha256(pcm).digest())
+        saved, self.saved = self.saved, None
+        return key, saved[1] if not record and saved and saved[0] == key else None
+
+@contextmanager
+def capture_asr_tokens(enabled):
+    """Observe approved results in this thread and scope only, never a global last result."""
+    target = [] if enabled else None
+    previous = getattr(_token_tap, "target", None)
+    _token_tap.target = target
+    try:
+        yield target
+    finally:
+        _token_tap.target = previous
+
+def _capture_tokens(result, stable=""):
+    target = getattr(_token_tap, "target", None)
+    if target is not None:
+        target.append((getattr(result, "tokens", None), stable))
 
 def decode_p(res) -> float:
     ""
@@ -226,8 +274,13 @@ class NemotronASR:
         self._tc = None
         self._model = None
         self._live_owner = self._live_stream = None
+        self._preview_cache = None
         self._preview_model = self._preview_session = None
         self.preview_shared = False
+        self.cpu_hybrid = False
+        self.cpu_opening_stream = False
+        self.cpu_pressure = None
+        self.cpu_preview_after = 0.
         self._stream_checked = None
         self._preview_lock = self.lock
         self._sess = None
@@ -543,6 +596,7 @@ class NemotronASR:
                 return
             st = getattr(self, "_live_stream", None)
             self._live_stream = self._live_owner = None
+            self._preview_cache = None
             self._draft_prefix = ("", -1)
             self._draft_stable = ""
             if st is not None:
@@ -594,7 +648,7 @@ class NemotronASR:
         if script_ok(text, code):
             return True
         return (code in getattr(self, "dialog_languages", ())
-                and .95 <= confidence <= 1. and inline_identifier(text, code))
+                and INLINE_TRUST_P <= confidence <= 1. and inline_identifier(text, code))
 
     def preview(self, owner, pcm, code, *, start=False, final=False):
         """Return None on preemption, otherwise (text, confidence, stable prefix)."""
@@ -603,6 +657,7 @@ class NemotronASR:
                 return None
             try:
                 if start and self._live_stream is None:
+                    self._preview_cache = None
                     self._live_stream = (self._preview_session or self._sess).stream(
                         language=LOCALE[code])
                     self._live_owner = owner
@@ -612,6 +667,18 @@ class NemotronASR:
                 update = None
                 for i in range(0, len(pcm), 5120):
                     update = st.feed(self._pcm(pcm[i:i+5120]))
+                # A snapshot copies every token through the native API. Audio
+                # still advances on every feed. Reuse only one validated draft
+                # on an unchanged single packet in the same stream lease.
+                revision = getattr(update, "revision", None)
+                cached = self._preview_cache
+                if (not final and cached is not None and len(pcm) <= 5120
+                        and type(revision) is int and cached[:2] == (code, revision)
+                        and getattr(update, "result_changed", None) is False
+                        and getattr(update, "committed_changed", None) is False
+                        and getattr(update, "tentative_changed", None) is False):
+                    return cached[2]
+                self._preview_cache = None
                 if final:
                     st.finalize()
                 result = st.snapshot()
@@ -626,7 +693,14 @@ class NemotronASR:
                     return "", 0., ""
                 stable = "" if final else self._stable_draft(
                     result, st.text().committed.strip(), update)
-                return text, score, stable
+                draft = text, score, stable
+                if final and cached and cached[0] == code and cached[2][2]:
+                    _capture_tokens(result, cached[2][2])
+                elif not final and stable and getattr(self, "cpu_hybrid", False):
+                    _capture_tokens(result, stable)
+                if not final and type(revision) is int and revision > 0:
+                    self._preview_cache = code, revision, draft
+                return draft
             except Exception as exc:
                 self.log(f"native preview unavailable: {type(exc).__name__}")
                 self.cancel_preview(owner)
@@ -647,6 +721,9 @@ class NemotronASR:
             return
         try:
             threads = select()
+            cap = getattr(getattr(self, "cpu_pressure", None), "limit", 0)
+            if cap:
+                threads = min(threads, cap)
             if threads == getattr(self, "_session_threads", self.threads):
                 return
             new = self._model.session(n_threads=threads)
@@ -699,13 +776,17 @@ class NemotronASR:
                 else:
                     vocab = (domain_terms(code, self.cur_words)
                              if self.domain_vocab else None)
-                # This is the serialized native work, not time waiting for
-                # the decoder. On hybrid CPUs the local translator can yield
-                # fast cores for precisely this window.
-                self._fit_cpu_session()
-                with getattr(self, "_cpu_overlap", nullcontext)():
-                    res = self._sess.run(x, language=LOCALE[code],
-                                         vocabulary=vocab)
+                scope = getattr(_token_tap, "probe", None)
+                res = key = None
+                if scope and language and self.device == "cpu":
+                    probe, record = scope
+                    key, res = probe.match(self._model, code, vocab, x, record)
+                if res is None:
+                    # Resize and yield fast cores only for actual native work.
+                    self._fit_cpu_session()
+                    with getattr(self, "_cpu_overlap", nullcontext)():
+                        res = self._sess.run(x, language=LOCALE[code],
+                                             vocabulary=vocab)
                 text = (res.text or "").strip()
                 conf = decode_p(res) if text else 0.0
             except Exception as e:
@@ -717,6 +798,15 @@ class NemotronASR:
                 return self._mark_empty("no_speech", code, 0.0, code)
             if not ((self._script_match(text, code, conf) if language else script_ok(text, code))
                     and plausible(text, code)):
+                # A short opening may be mostly a product name. Keep it rejected,
+                # but let the paired channel retry with more speech before skipping.
+                if (language and TRUST_P <= conf <= 1.
+                        and getattr(self, "hybrid_enabled", False)
+                        and self.device in ("cuda", "vulkan")
+                        and code in getattr(self, "dialog_languages", ())
+                        and (inline_identifier(text, code) or inline_identifier(text, code, partial=True))
+                        and plausible(text, code)):
+                    return self._mark_empty("conf_low", code, conf, code)
                 self.log(f"nemotron: пин {code} — текст не прошёл гейт: "
                          f"{_reject_tail(text)}")
                 return self._mark_empty("script_veto", code, conf, code)
@@ -726,7 +816,10 @@ class NemotronASR:
                          f"{conf:.2f} ниже {TRUST_P} — текст выброшен: "
                          f"{_reject_tail(text)}")
                 return self._mark_empty("conf_low", code, conf, code)
+            if key is not None and record and .90 <= conf <= 1.:
+                probe.saved = (key, res)
             self._last_empty = ("", code, float(conf))
+            _capture_tokens(res)
             return text, code, conf
 
     def _mark_empty(self, code, language, conf_raw, iso=None):
@@ -811,6 +904,9 @@ class NemotronASR:
             self._preview_session = self._preview_model = None
             self._preview_lock = self.lock
             self.preview_shared = False
+            self.cpu_hybrid = False
+            self.cpu_opening_stream = False
+            self.cpu_pressure = None
             self._stream_checked = None
 
     def shutdown(self):
@@ -818,7 +914,7 @@ class NemotronASR:
         with self.lock:
             self.available = False
             self.release_preview()
-        for sess in (self._sess, self._lid_sess):
+        for sess in (self._sess, self._lid_sess, getattr(self, "_cpu_counter", None)):
             try:
                 if sess is not None:
                     sess.close()
@@ -831,7 +927,7 @@ class NemotronASR:
             except Exception:
                 pass
         self._sess = self._lid_sess = self._model = self._lid_model = None
-        self._cpu_threads = None
+        self._cpu_threads = self._cpu_counter = None
         self._cpu_overlap = nullcontext
         self.available = False
 

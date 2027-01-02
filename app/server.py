@@ -23,6 +23,7 @@ import atexit
 import time
 import webbrowser
 from collections import Counter, deque, namedtuple
+from contextlib import nullcontext
 from pathlib import Path
 
 import numpy as np
@@ -42,10 +43,11 @@ from app import v2core                     # noqa: E402
 from app import model_trust
 from app.model_download import ModelDownloads  # noqa: E402
 
-from app.anglicisms import Dictionary, InvalidTerm, MAX_BYTES as DICT_MAX_BYTES
+from app.anglicisms import Dictionary, InvalidTerm, MAX_BYTES as DICT_MAX_BYTES, same_reading
 from app.audio_core import core as _audio_rs
 from app.local_ui import LocalUI
-from app.asr_nemotron import NemotronASR       # noqa: E402
+from app.asr_nemotron import NemotronASR, CpuProbeRead, capture_asr_tokens  # noqa: E402
+from app.cpu_hybrid import CpuPressure, CpuStream, calibrated_pause, same_quantities, spoken_end, spoken_span  # noqa: E402
 
 from app.langlock import (retired_language, MIN_P_CONFIRM, MIN_TURN_S, inline_identifier,
                           SUPPORTED)            # noqa: E402
@@ -1578,6 +1580,12 @@ def _merge_chunk(prev: str, new: str) -> str:
         for k in range(lim, 1, -1):
             if prev[-k:] == new[:k]:
                 return prev + new[k:]
+        # Overlapping reads may split a yen price inside its unit. A
+        # doubled multiplier would change its value (六万 + 万円). Other
+        # single-character repeats can be legitimate syllables or numbers.
+        if (prev[-1] == new[0] and new.startswith("円", 1)
+                and re.fullmatch(r"[一二三四五六七八九0-9０-９][十百千万億]|[十百千][万億]", prev[-2:])):
+            return prev + new[1:]
         return prev + new
     if spaced or " " in prev or " " in new:
         pw, nw = prev.split(), new.split()
@@ -2630,9 +2638,32 @@ def _preview_has_room(engine):
         need = max(hwmod.TWIN_GATE_GB[backend], need + hwmod.TWIN_GB[backend])
     return free is not None and free + 1e-6 >= need
 
+def _configure_hybrid(engine, profile, msg):
+    if not cpu_product_mode():
+        _prepare_hybrid(engine, profile, enabled=msg.get("asr_streaming") is not False)
+        return
+    if not isinstance(engine, NemotronASR):
+        return
+    # The ordinary preset always uses a single offline decoder. Ignore
+    # stale start messages and release any preview left by another preset.
+    engine.release_preview()
+    engine.hybrid_enabled = False
+    # The idle ASR pool may occupy every available thread. Under competing
+    # load, protect the ordinary final read even with previews switched off.
+    if engine.device == "cpu" and engine.available and profile in AC_DUAL_PROFS:
+        from app.cpu_runtime import detect
+        topology = detect()
+        logical = topology.logical if topology else 0
+        workers = logical if topology and topology.physical == logical else engine.threads
+        engine.cpu_pressure = CpuPressure(logical, workers,
+                                          counter=getattr(engine, "_cpu_counter", None),
+                                          indices=topology.indices if topology else ())
+
 def _prepare_hybrid(engine, profile, enabled=True):
     if not isinstance(engine, NemotronASR):
         return
+    if getattr(engine, "cpu_hybrid", False) or getattr(engine, "cpu_pressure", None) is not None:
+        engine.release_preview()
     if not enabled:
         engine.hybrid_enabled = False
         engine.release_preview()
@@ -2655,6 +2686,35 @@ def _prepare_hybrid(engine, profile, enabled=True):
     engine.hybrid_enabled = eligible and (
         HYBRID_ASR == "1" or getattr(engine, "preview_shared", False)
         or getattr(engine, "_preview_session", None) is not None)
+
+def _hybrid_alignment(before, after):
+    """Return the same Unicode anchors and ratio with or without the native core."""
+    if before == after:
+        return ([difflib.Match(0, 0, len(before))] if len(before) >= 3 else []), 1.
+    compare = getattr(_audio_rs, "hybrid_matches", None)
+    if compare is not None:
+        try:
+            blocks = compare(before, after)
+            if blocks is not None:
+                size = len(before) + len(after)
+                ratio = 2. * sum(n for _, _, n in blocks) / size if size else 1.
+                return [difflib.Match(a, b, n) for a, b, n in blocks if n >= 3], ratio
+        except (TypeError, ValueError, OverflowError, RuntimeError):
+            pass
+    sm = difflib.SequenceMatcher(None, before, after, autojunk=False)
+    return [m for m in sm.get_matching_blocks() if m.size >= 3], sm.ratio()
+
+def _hybrid_prefix_score(head, draft):
+    # Preserve SequenceMatcher's popular-character heuristic on long drafts.
+    if not head or not draft or len(draft) >= 200:
+        return _text_sim(head, draft)
+    return _hybrid_alignment(head, draft)[1]
+
+def _hybrid_negations(line):
+    """A second negation can reverse one clause even if both readings contain a negative."""
+    words = Counter(_RT_NEG_WORD.findall(line.casefold()))
+    words.update({m: line.count(m) for m in _RT_NEG_MARKERS if m in line})
+    return words
 
 def _hybrid_preserves(source, replacement, *, prefix=False, check_facts=True):
     """Protect facts already heard when accepting another GPU reading."""
@@ -2709,6 +2769,454 @@ def _confirm_pair_price(ch, streamed, reread, pcm):
         return False
     return _fact_classify(sample) == [new[-1]]
 
+def _hybrid_gap_clear(channel, interval, *, local_word=False):
+    """Use existing 10 ms speaker frames only as a veto, never as a new binding."""
+    # diar_ov describes the latest second. A one-word check far before
+    # the end requires its own frames and zero overlap inside that word.
+    if (getattr(channel, "_diar_gap", False)
+            or (not local_word and getattr(channel, "diar_ov", 0.) >= DIAR_OVER_SHARE)):
+        return False
+    if getattr(channel, "diar", None) is None:
+        return not local_word
+    # The ASR timestamp includes the leading VAD buffer, the first diar row
+    # does not. _current_diar excludes any following turn, even after a split.
+    pre_ms = getattr(channel, "buf_pre", 0) * 512000 // SR
+    start = (interval[0] - pre_ms) // 10
+    stop = (interval[1] - pre_ms + 9) // 10
+    if start < 0 or stop <= start or not getattr(channel, "drows", None):
+        return False
+    rows = Channel._current_diar(channel, stop, head=True)
+    if rows is None or len(rows) < stop:
+        return False
+    part = rows[start:stop]
+    if not np.isfinite(part).all():
+        return False
+    overlap = v2core.overlap_share(part)
+    if overlap >= DIAR_OVER_SHARE or (local_word and overlap > 0.):
+        return False
+    lane, confidence = channel.bus.dominant(part, min_run_s=DIAR_MIN_RUN_S)
+    if lane is None or confidence < DIAR_BIND_MIN:
+        return False
+    role = getattr(channel, "resolved", None)
+    bound = channel.bus.bind.get(lane)
+    if bound is not None:
+        return bound == role
+    return role not in channel.bus.bind.values()
+
+# One literal edit, scoped to the detected language. No free rewrite and no
+# vocabulary hints to the recognizer. Coverage is intentionally conservative.
+_HYBRID_NEGATIVE = {code: re.compile(pattern, re.I) for code, pattern in {
+    "ar": r"\b(?:لا|لن|لم|ليس)\b", "cs": r"\b(?:ne|nikdy|bez)\b",
+    "de": r"\b(?:nicht|nie|niemals|kein(?:e|em|en|er|es)?)\b",
+    "en": r"\b(?:(?:(?:do|does|did)\s+)?not|never|no|without)\b",
+    "es": r"\b(?:no|nunca|jamás|sin)\b", "fr": r"\b(?:ne\s+pas|pas|jamais|sans)\b",
+    "hi": r"(?<!\w)(?:नहीं|मत)(?!\w)", "it": r"\b(?:non|mai|senza)\b",
+    "ja": r"ません", "ko": r"\b(?:안|못)\b",
+    "nl": r"\b(?:niet|nooit|geen|zonder)\b", "pl": r"\b(?:nie|nigdy|bez)\b",
+    "pt": r"\b(?:não|nunca|sem)\b", "ru": r"\b(?:не|нет|нельзя|никогда|без)\b",
+    "tr": r"\b(?:değil|asla)\b", "vi": r"\b(?:không|đừng|chưa)\b", "zh": r"没有|沒(?:有)?|没|不",
+}.items()}
+
+def _hybrid_negative_edit(text, full, lang):
+    """Locate a single dropped negative. Retain punctuation, units and all other words."""
+    rx = _HYBRID_NEGATIVE.get(lang)
+    if rx is None or len(text) <= len(full) or len(text) > 4096:
+        return None
+    target = " ".join(full.casefold().split())
+    result = previous = None
+    for n, match in enumerate(rx.finditer(text)):
+        if n >= 16 or previous is not None and not text[previous:match.start()].strip():
+            return None
+        start, stop = match.span()
+        previous = stop
+        alternate = text[:start] + ("ます" if lang == "ja" else "") + text[stop:]
+        if " ".join(alternate.casefold().split()) == target:
+            if result is not None:  # adjacent repetitions have no unique location
+                return None
+            result = (start, stop)
+    return result
+
+_HybridOverlap = namedtuple("_HybridOverlap", "prefix tail_ms shared_ms short whole")
+
+def _hybrid_overlap_ready(ch, nb, cut, cursor):
+    """Only a short, already overlapping tail of the same speaker is eligible."""
+    flags = getattr(ch, "_buf_v", ())
+    snap = getattr(ch, "_sp_snap", None) or {}
+    edge = snap.get("pending_cut")
+    return (hasattr(_audio_rs, "hybrid_overlap") and getattr(asr, "hybrid_enabled", False)
+            and getattr(ch, "_preview_tried", None) == ch.utt_id
+            and getattr(ch, "resolved", None) == "staff" and ch.rec_lang == sess.staff_lang
+            and getattr(ch, "_turn_gen", None) == getattr(ch, "_src_gen", None)
+            and not getattr(ch, "_cpu_restored", 0) and not getattr(ch, "_skip_spans", ())
+            and getattr(ch, "_diar_ambiguous_at", None) is None
+            and (edge is None or edge < cut and getattr(ch, "brk_src", None) == "pause")
+            and 0 <= cut < cursor < nb == snap.get("nb") == len(flags)
+            and 400 <= (nb-cut)*32 <= 1200 and any(flags[cut:cursor])
+            and not any(flags[cursor+7:]))
+
+def _hybrid_same_turn(ch, samples, *, pause=False):
+    """Only consider an intact paired window, without switching source or speaker."""
+    snap = getattr(ch, "_sp_snap", None) or {}
+    spans = snap.get("spans", ())
+    size = len(getattr(ch, "_buf_v", ()))
+    allowed = ("self", "pend") if pause else ("self",)
+    return (getattr(asr, "hybrid_enabled", False)
+            and getattr(sess, "mic_profile", None) == "dual_omni"
+            and getattr(ch, "shared", False) and getattr(ch, "aux", None) is not None
+            and getattr(ch, "_own", False) and not getattr(ch, "_aux_owned", False)
+            and getattr(ch, "_turn_gen", None) == getattr(ch, "_src_gen", -1)
+            and not getattr(ch, "_diar_gap", False) and getattr(ch, "diar_ov", 0.) < DIAR_OVER_SHARE
+            and getattr(ch, "_diar_ambiguous_at", None) is None
+            and 0 < getattr(ch, "rec_blocks", 0) <= size == snap.get("nb") and samples == size*512
+            and (pause or snap.get("pending_cut") is None)
+            and bool(spans) and spans[0]["attr"] == "self"
+            and all(sp["attr"] in allowed for sp in spans))
+
+def _hybrid_open_tail(ch, text, lang, proof, samples):
+    """An unassigned first turn can request verification, never assign a role."""
+    if (not isinstance(proof, _HybridOverlap) or sess.cust_lang or getattr(sess, "lang_mode", None) != "auto"
+            or lang not in SUPPORTED or lang == sess.staff_lang or getattr(ch, "_lang_hyp", False)
+            or getattr(ch, "resolved", None) not in (None, "client")
+            or not text or proof.prefix != text or getattr(ch, "rec_lang", None) != lang
+            or not text_lang_proof(text, lang) or len(_norm_cmp(text)) < 6
+            or getattr(ch, "_skip_spans", ()) or not _hybrid_same_turn(ch, samples)
+            or not proof.short or len(proof.short) != 1 or samples > ASR_CHUNK_S*SR):
+        return False
+    return sum(ch._buf_v[ch.rec_blocks:])*512 >= .4*SR
+
+def _hybrid_tail_agrees(proof, prefix, full, samples):
+    """A short tail alone cannot establish language. Match it in the full audio."""
+    if not proof.whole or len(proof.whole) != 1:
+        return False
+    short, whole = _hybrid_packet(proof.short), _hybrid_packet(proof.whole)
+    tail = _norm_cmp("".join(t[0] for t in short))
+    before, after = _norm_cmp(prefix), _norm_cmp(full)
+    if (len(tail) < 3 or not tail.isalpha() or after != before + tail
+            or _norm_cmp("".join(t[0] for t in whole)) != after
+            or _hybrid_negations(prefix) != _hybrid_negations(full)
+            or _fact_classify(prefix) != _fact_classify(full)
+            or _rt_rel_offsets(prefix) != _rt_rel_offsets(full)):
+        return False
+    duration, tail_ms = samples*1000//SR, proof.tail_ms
+    if not 0 < tail_ms < duration:
+        return False
+
+    def frames(tokens, ms):
+        result = []
+        for piece, start, stop, prob in reversed(tokens):
+            key = _norm_cmp(piece)
+            if not key:
+                continue
+            if (not .70 <= prob <= 1. or not 0 <= start < stop <= ms+80
+                    or (result and start > result[-1])):
+                return []
+            result.extend([start]*len(key))
+            if len(result) >= len(tail):
+                break
+        return result
+
+    a, b = frames(short, tail_ms), frames(whole, duration)
+    delta = duration - tail_ms
+    return (len(a) == len(b) == len(tail)
+            and all(abs(x+delta-y) <= 240 for x, y in zip(a, b)))
+
+def _hybrid_repeated_join(ch, proof, text, full, lang, samples):
+    """Drop only an exact repeated phrase inside the two windows' shared audio."""
+    if (not _hybrid_same_turn(ch, samples) or not Channel._turn_language_matches(ch, lang)
+            or getattr(ch, "_skip_spans", ()) or not text.startswith(proof.prefix)
+            or not proof.whole or len(proof.whole) != 1 or proof.shared_ms < 320
+            or _hybrid_negations(text) != _hybrid_negations(full)
+            or _fact_classify(text) != _fact_classify(full) or not _hybrid_preserves(text, full)):
+        return False
+    left, right = _norm_cmp(proof.prefix), _norm_cmp(text[len(proof.prefix):])
+    confirmed = _norm_cmp(full)
+    n = len(left)+len(right)-len(confirmed)
+    if (not 6 <= n <= min(len(left)-4, len(right)-2)
+            or not confirmed.startswith(left) or not confirmed.endswith(right)
+            or not right[:n].isalpha() or confirmed.count(right[:n]) != 1):
+        return False
+    start = samples*1000//SR - proof.tail_ms
+    stop = start + proof.shared_ms
+    if not 0 <= start < stop < samples*1000//SR:
+        return False
+    # Token times are quantized in 80 ms steps. A genuine repeat outside
+    # the overlap must not disappear, even if the whole read omits it.
+    tokens = _hybrid_packet(proof.whole)
+    pos = 0
+    for part, t0, t1, prob in tokens:
+        end = pos + len(_norm_cmp(part))
+        if pos < len(left) and end > len(left)-n and end > pos:
+            if not (start-80 <= t0 < t1 <= stop+80 and .85 <= prob <= 1.):
+                return False
+        pos = end
+    return _norm_cmp("".join(t[0] for t in tokens)) == confirmed
+
+def _hybrid_duplicate_at(text, pos):
+    """A repeated phrase at the recorded cut. Keep normal single-word alignment."""
+    left = re.findall(r"\w+", text[:pos].casefold())
+    right = re.findall(r"\w+", text[pos:].casefold())
+    return any(left[-n:] == right[:n] and len("".join(right[:n])) >= 6
+               for n in range(2, min(len(left), len(right), 13)))
+
+def _hybrid_quantity_match(ch, text, full, lang, score, prior, rescue, samples, split_at):
+    """Protect counts at a cut. None leaves ordinary alignment in charge."""
+    skip = getattr(ch, "_skip_spans", ())
+    if (not getattr(asr, "hybrid_enabled", False) or getattr(sess, "mic_profile", None) != "dual_omni"
+            or not (any(lo == 0 for lo, _ in skip) if rescue else split_at)):
+        return None
+    before, after = _norm_cmp(text), _norm_cmp(full)
+    old, new = MT._num_spans(text), MT._num_spans(full)
+    if bool(re.search(r"\d", before)) == bool(re.search(r"\d", after)):
+        # A repeated count at the join may occur only once in the full read.
+        # Veto substitutions, leaving duplicate removal to the timing checks.
+        if old:
+            if any(not any(x[2:4] == y[2:4] and (not x[4] or x[4] == y[4]) for y in new)
+                   for x in old):
+                return False
+        elif before not in after:
+            if any(c.isnumeric() and c not in after for c in before):
+                return False
+            def words(line):
+                return set(re.sub(r"[-.,!?;:،。！？–—]+", " ", line.casefold()).split())
+            missing = [w for w in words(text) - words(full) if not any(c.isnumeric() for c in w)]
+            if missing and not same_quantities(" ".join(missing), "", lang):
+                return False
+        return None
+    if not old or not new:
+        # Without a parser for this wording, similarity cannot prove equivalence.
+        return None if before in after else False
+    if ([v[2:5] for v in old] != [v[2:5] for v in new]
+            or _hybrid_negations(text) != _hybrid_negations(full)
+            or _rt_rel_offsets(text) != _rt_rel_offsets(full)):
+        return False
+    if len(old) != 1 or old[0][-1] == new[0][-1]:
+        return None
+    i, end, kind, value, unit, _, _ = old[0]
+    j, stop = new[0][:2]
+    suffix = _norm_cmp(text[end:])
+    if suffix != _norm_cmp(full[stop:]):
+        return False
+    a, b = text[:i].strip(), full[:j].strip()
+    if not rescue and _norm_cmp(a) == _norm_cmp(b):
+        return None
+    if (not .90 <= score <= 1. or not _hybrid_same_turn(ch, samples, pause=not rescue)
+            or not Channel._turn_language_matches(ch, lang)
+            or ch.rec_lang != lang or ch.rec_text != text):
+        return False
+    if (kind != "num" or not suffix
+            or unit in _FACT_DUR_CLS or unit.upper() in CURRENCIES
+            or re.search(r"\d", text[:i]+text[end:]+full[:j]+full[stop:])
+            or not _fact_classify(text) == _fact_classify(full) == [("exact", value, unit)]
+            or not _hybrid_preserves(text, full, check_facts=False)):
+        return False
+
+    # A skipped opening can only be restored in front of an intact suffix.
+    cursor, flags = ch.rec_blocks, ch._buf_v
+    if rescue:
+        if (len(skip) != 1 or skip[0][0] or not 0 < skip[0][1] < cursor
+                or not any(flags[:skip[0][1]]) or not any(flags[skip[0][1]:cursor])):
+            return False
+        if lang in ("ja", "zh"):
+            return len(b) > len(a) >= 2 and b.endswith(a)
+        left, right = a.casefold().split(), b.casefold().split()
+        return bool(left and len(right) > len(left) and right[-len(left):] == left)
+
+    # A pause can split one word. Only repair that exact join, never the
+    # surrounding words or an existing Latin identifier.
+    edge = ch._sp_snap.get("pending_cut")
+    if (skip or edge is None or not cursor < edge < len(flags)
+            or not PIN_TEXT_TRUST <= score <= 1. or score <= prior
+            or not 0 < split_at < i or not (flags[cursor-1] and flags[cursor])):
+        return False
+    first = text[:split_at].rstrip(" .?!。？！").casefold().split()
+    rest = text[split_at:i].split()
+    target = b.casefold().split()
+    if len(first) < 3 or not rest:
+        return False
+    stub = first.pop()
+    if (not stub.isalpha() or re.search("[a-z]", stub) or len(stub) > 4
+            or target[:len(first)] != first):
+        return False
+    repair = target[len(first):]
+    last = [word.casefold() for word in rest]
+    if repair == last:
+        return bool(re.fullmatch("[A-Z][a-zA-Z]+", rest[0]))
+    if not repair or not repair[0].isalpha() or repair[0][0] != stub[0]:
+        return False
+    if len(repair) == len(last) and repair[1:] == last[1:]:
+        return same_reading(rest[0], repair[0], lang)
+    return repair[1:] == last and len(stub) < len(repair[0]) <= len(stub)+5
+
+def _hybrid_spoken_edge(base, text, stable):
+    """A bare word at a partial boundary may be incomplete. Do not revise known facts."""
+    if (not base or not text or not stable or not text.startswith(stable)
+            or any(c.isdigit() for c in base + text)
+            or not _hybrid_preserves(base, text, prefix=True, check_facts=False)
+            or _hybrid_negations(base) != _hybrid_negations(text)):
+        return None
+    old, new = MT._num_spans(base), MT._num_spans(text)
+    if len(old) != 1 or len(new) != 1:
+        return None
+    i, end, _, a, _, _, spoken = old[0]
+    j, stop, _, b, unit, label, said = new[0]
+    # Only a physical measurement with the unit spoken in the stable part.
+    # Exclude prices, deadlines, ranges, approximation and bare model IDs.
+    if (not spoken or not said or not label or a == b
+            or unit in _FACT_DUR_CLS or not any(k == unit for k, _ in MT._MEAS_CLASSES)
+            or _fact_classify(base) != [('exact', a, '')]
+            or _fact_classify(text) != [('exact', b, unit)]
+            or _fact_classify(stable) != [('exact', b, unit)]
+            or not stable[stop:].lstrip().startswith(label)
+            or base[end:].strip(' .,!?。！？、…')):
+        return None
+    short, word = base[i:end].casefold(), text[j:stop].casefold()
+    gap = len(word) - len(short)
+    if (not short.isalpha() or not word.isalpha() or not 1 <= gap <= 4
+            or not any(short == word[:k] + word[k + gap:] for k in range(2, len(short)-1))):
+        return None
+    before, after = _norm_cmp(base[:i]), _norm_cmp(text[:j])
+    if (len(before) < 8 or before[-6:] != after[-6:]
+            or _hybrid_prefix_score(before, after) < .98):
+        return None
+    return word
+
+def _hybrid_confirm_edge(ch, turn, tap, pcm, chosen):
+    """Check just the spoken number. Never import any other words from the stream."""
+    witness = getattr(_audio_rs, 'hybrid_witness', None)
+    cursor, half = ch.rec_blocks, 48  # 1.536 s on either side of the ordinary read
+    # _finish_tail appends to rec_text, but must leave the turn and cursor intact.
+    expected = turn.identity(ch)
+    if (not witness or len(tap) != 1 or not tap[0][1] or turn.lo
+            or turn.cursor * 512 != pcm.size or cursor < half
+            or pcm.size - cursor * 512 <= max(half*512, ASR_CHUNK_S * SR)
+            or ch.rec_text != chosen or turn.key != turn.identity(ch, prefix=turn.base)
+            or not Channel._turn_language_matches(ch, turn.lang)
+            or not getattr(ch, '_own', True) or ch.stop_evt.is_set()
+            or getattr(ch, '_turn_gen', None) != getattr(ch, '_src_gen', None)
+            or getattr(ch, '_diar_ambiguous_at', None) is not None
+            or (getattr(ch, '_sp_snap', None) or {}).get('pending_cut') is not None
+            or getattr(ch, '_extra_reads', 0) or overloaded() or not asr_on_card()
+            or (getattr(ch, 'q', None) is not None and ch.q.qsize() > PARTIAL_MAX_Q)):
+        return None
+    text, score, _ = turn.result
+    stable = tap[0][1]
+    if not PIN_TEXT_TRUST <= score <= 1.:
+        return None
+    word = _hybrid_spoken_edge(turn.base, text, stable)
+    if not word or not chosen.startswith(turn.base):
+        return None
+    current = MT._num_spans(chosen)
+    if len(current) != 1 or current[0][1] > len(turn.base):
+        return None
+    i, j = current[0][:2]
+    amended = chosen[:i] + word + chosen[j:]
+    if (_fact_classify(amended) != _fact_classify(text)
+            or current[0][5] != MT._num_spans(text)[0][5]
+            or chosen[i:j] != turn.base[i:j]):
+        return None
+    snap = ch._sp_snap or {}
+    spans = [v for v in snap.get('spans', ()) if v['b0'] < cursor+15 and v['b1'] > cursor-5]
+    if (snap.get('nb') != turn.cursor or any(v['attr'] != 'self' for v in spans)
+            or not any(v['b0'] <= cursor-5 and v['b1'] >= cursor+15 for v in spans)
+            or not _hybrid_gap_clear(ch, (cursor*32-160, cursor*32+480), local_word=True)):
+        return None
+    ch._extra_reads = 1
+    with capture_asr_tokens(True) as check:
+        read = ch._asr_pin(pcm[(cursor-half)*512:(cursor+half)*512], turn.lang)
+    if (not read or not read[0] or norm_lang(read[1]) != turn.lang
+            or not PIN_TEXT_TRUST <= (read[2] or 0) <= 1. or len(check) != 1
+            or ch.stop_evt.is_set() or expected != turn.identity(ch)
+            or not text_lang_proof(read[0], turn.lang) or text_garbage(read[0])
+            or _fact_classify(read[0]) != _fact_classify(text)):
+        return None
+    interval = witness(text, stable, read[0], word, (turn.cursor*32, cursor*32, half*32),
+                       _hybrid_packet(tap), _hybrid_packet(check))
+    if (interval and interval[0] >= cursor*32-160 and interval[1] <= cursor*32+480
+            and _hybrid_gap_clear(ch, interval, local_word=True)):
+        return amended
+    return None
+
+def _hybrid_packet(tap):
+    tokens = tap[0][0]
+    if not tokens or len(tokens) > 1024:
+        return []
+    return [(t.text, t.t0_ms, t.t1_ms, t.p) for t in tokens]
+
+def _hybrid_overlap_end(ch, proof, text, full, lang, samples, anchors, ratio):
+    """A completed sentence and an independent full read both end in the tail."""
+    if (not anchors or ratio < .85 or anchors[0].a > 2 or anchors[0].b > 2
+            or anchors[-1].size < 10 or lang != sess.staff_lang
+            or not proof.short or not proof.whole or len(proof.short) != 1 or len(proof.whole) != 1
+            or not proof.prefix.endswith((".", "。", "!", "！", "?", "？"))
+            or not full.rstrip().endswith((".", "。", "!", "！", "?", "？"))
+            or not text.startswith(proof.prefix) or re.search(r"\d", text+full)):
+        return False
+    base, target = _norm_cmp(proof.prefix), _norm_cmp(full)
+    extra = _norm_cmp(text[len(proof.prefix):])
+    last = anchors[-1]
+    if (not 3 <= len(extra) <= 6 or not base.endswith(extra) or base.endswith(extra*2)
+            or last.a+last.size != len(base) or last.b+last.size != len(target)
+            or (len(anchors) < 2 and base != target)
+            or _hybrid_negations(text) != _hybrid_negations(full)
+            or not _hybrid_preserves(text, full) or not _hybrid_preserves(full, text)
+            or _lost_sentence(text, full, anchors) or not _staff_source_ok(text, lang)):
+        return False
+    try:
+        if not _audio_rs.hybrid_overlap(extra, full, samples*1000//SR, proof.tail_ms, proof.shared_ms,
+                                        _hybrid_packet(proof.short), _hybrid_packet(proof.whole)):
+            return False
+    except (AttributeError, IndexError, TypeError, ValueError, OverflowError, RuntimeError):
+        return False
+    end = ch.rec_blocks*32
+    return _hybrid_gap_clear(ch, (end-proof.shared_ms, end))
+
+def _hybrid_gap(streamed, reread, live_tokens, full_tokens, samples, channel=None):
+    """Restore an evidenced omission only on the exact same PCM."""
+    detect = getattr(_audio_rs, "hybrid_gap", None)
+    text, lang, p = streamed
+    full, other, score = reread
+    if (not detect or lang != other or not text or not full or text == full
+            or not PIN_TEXT_TRUST <= (p or 0) <= 1. or not .90 <= (score or 0) <= 1.
+            or not live_tokens or not full_tokens or len(live_tokens) != 1 or len(full_tokens) != 1):
+        return None
+    edit = _hybrid_negative_edit(text, full, lang)
+    if edit is None and len(_norm_cmp(text)) < len(_norm_cmp(full)) + 6:
+        return None
+
+    try:
+        _, stable = live_tokens[0]
+        args = (text, full, stable, int(samples * 1000 // SR),
+                _hybrid_packet(live_tokens), _hybrid_packet(full_tokens))
+        if edit is not None:
+            # The normal gap rule refuses any disagreement on negation.
+            # Only retain an existing stable stream on independent time evidence.
+            proof = getattr(_audio_rs, "hybrid_protected", None)
+            interval = proof(*args, edit) if proof else None
+            if interval and (channel is None or _hybrid_gap_clear(channel, interval)):
+                return streamed
+            return None
+        gap = detect(*args)
+        if not gap:
+            return None
+        start, end, reading = gap
+        if channel is not None and not _hybrid_gap_clear(channel, (start, end)):
+            return None
+    except (AttributeError, IndexError, TypeError, ValueError, OverflowError, RuntimeError):
+        return None
+    # Neither an earlier correction nor an agreed fact may be lost.
+    if (not reading or re.findall(r"\d+", full) != re.findall(r"\d+", text)
+            or _hybrid_negations(full) != _hybrid_negations(text)
+            or not _hybrid_preserves(full, text)):
+        return None
+    if reading == text:
+        return streamed
+    if (not text_lang_proof(reading, lang) or text_garbage(reading)
+            or re.findall(r"\d+", full) != re.findall(r"\d+", reading)
+            or _hybrid_negations(full) != _hybrid_negations(reading)
+            or not _hybrid_preserves(full, reading) or not _hybrid_preserves(text, reading)):
+        return None
+    return reading, lang, min(p, score)
+
 def _hybrid_word_conflict(streamed, reread, opening=""):
     """Keep a stronger full stream on a narrow, anchored substitution.
 
@@ -2752,6 +3260,8 @@ def _hybrid_word_conflict(streamed, reread, opening=""):
 
 class _HybridTurn:
     """Speculative suffix. Only the regular path owns the recovery cursor."""
+    IN_FLIGHT = object()
+
     def __init__(self, ch, engine, lo):
         self.engine = engine
         self.key = self.identity(ch)
@@ -2763,14 +3273,17 @@ class _HybridTurn:
         self._stamped = None
         self.result = ("", 0., "")
         self.last_draft = ""
+        self.handoff = None
+        self.rechecked = False
+        self.fact_conflict = False
         self.cost = self.seconds = 0.
         self.pool = self.pending = None
         self.background = (getattr(engine, "_preview_session", None) is not None
                            or getattr(engine, "preview_shared", False))
 
     @staticmethod
-    def identity(ch):
-        return (ch.utt_id, ch.rec_lang, ch.rec_blocks, ch.rec_text,
+    def identity(ch, *, prefix=None):
+        return (ch.utt_id, ch.rec_lang, ch.rec_blocks, ch.rec_text if prefix is None else prefix,
                 getattr(ch, "_turn_blk_src", None), sess.staff_lang, sess.cust_lang,
                 sess.epoch, sess.lang_rev)
 
@@ -2780,12 +3293,29 @@ class _HybridTurn:
             return source is buf and source.stamp(self.cursor) == mark
         return not self.blocks or all(a is b for a, b in zip(self.blocks, buf))
 
-    def continuous(self, ch):
+    def _same_input(self, ch):
         return (self.engine is asr and self.key == self.identity(ch)
                 and self.cursor <= len(ch.buf) <= ASR_WHOLE_S * SR / 512
-                and not ch.vis_dead and ch.vis and getattr(ch, "_own", True)
-                and not getattr(ch, "_skip_spans", None) and not ch.stop_evt.is_set()
-                and self._same_prefix(ch.buf))
+                and not ch.vis_dead and ch.vis and not getattr(ch, "_skip_spans", None)
+                and not ch.stop_evt.is_set() and self._same_prefix(ch.buf))
+
+    def continuous(self, ch):
+        return getattr(ch, "_own", True) and self._same_input(ch)
+
+    def unread_before(self, ch, cut, detected):
+        # A confirmed language change has already stopped the ownership
+        # clock. Decode only the old audio before the split. Never admit the
+        # preview here: its snapshot can include both languages.
+        return (self.background and not self.lo and self.pause is None
+                and getattr(sess, "mic_profile", None) == "dual_omni"
+                and not sess.cust_lang and sess.lang_mode == "auto"
+                and detected == sess.staff_lang and self.lang in SUPPORTED
+                and ch.resolved == "client" and Channel._turn_language_matches(ch, self.lang)
+                and 0 < ch.rec_blocks < cut <= self.cursor
+                and (cut-ch.rec_blocks)*512 >= THIRD_TRUST_S*SR
+                and not getattr(ch, "_aux_owned", False) and not getattr(ch, "_diar_gap", False)
+                and not getattr(ch, "_cpu_restored", 0) and not overloaded()
+                and self._same_input(ch))
 
     def hold_pause(self, ch):
         # Keep only the prefix already submitted. No new audio or drafts
@@ -2804,23 +3334,35 @@ class _HybridTurn:
         self.pause = point
         return True
 
+    def _take_pending(self, final=False):
+        """Collect once on the channel thread. Only the final may wait."""
+        update = self.pending
+        if update is None or (not final and not update.done()):
+            return True
+        self.pending = None
+        try:
+            self.result, elapsed = update.result()
+        except Exception as exc:
+            dlg_log(f"hybrid worker fallback: {type(exc).__name__}")
+            return False
+        self.cost += elapsed
+        if self.result is None:
+            return False
+        if not final and self.seconds >= 2 and self.cost > .75 * self.seconds:
+            self.engine.preview_cooldown = time.monotonic() + 20.
+            dlg_log("hybrid: slow preview, pausing for 20s")
+            return False
+        return True
+
     def advance(self, ch, final=False):
         n = len(ch.buf)
         if (self.pause is not None or getattr(ch, "brk_i", None) is not None
                 or not self.continuous(ch)):
             return False
+        if not self._take_pending(final):
+            return False
         if self.pending is not None:
-            if not final and not self.pending.done():
-                return True  # collect the next batch from ch.buf, never queue futures
-            self.result, elapsed = self.pending.result()
-            self.pending = None
-            self.cost += elapsed
-            if self.result is None:
-                return False
-            if not final and self.seconds >= 2 and self.cost > .75 * self.seconds:
-                self.engine.preview_cooldown = time.monotonic() + 20.
-                dlg_log("hybrid: slow preview, pausing for 20s")
-                return False
+            return True  # collect the next batch from ch.buf, never queue futures
         count = n - self.cursor
         if not final and count < 10:
             return True
@@ -2874,22 +3416,264 @@ class _HybridTurn:
             # Full-turn replay already includes the initial pinned hypothesis.
             # Never concatenate it twice or silently drop the opening words.
             head, full = _norm_cmp(self.base), _norm_cmp(text)
-            if (len(full) < len(head) * .8
-                    or _text_sim(head, full[:len(head)]) < .65
-                    or not full.startswith(head[:min(4, len(head))])):
+            if not full.startswith(head[:min(4, len(head))]):
+                return None
+            if len(full) < len(head) * .8:
+                # This snapshot passed script, language and opening checks,
+                # but its successor is still decoding. Once per turn leave
+                # the live tick due. No timer, queue, cursor change or wait.
+                if (not final and not self.rechecked and self.pending is not None
+                        and self.background and score >= PIN_TEXT_TRUST):
+                    self.rechecked = True
+                    return self.IN_FLIGHT
+                return None
+            if _hybrid_prefix_score(head, full[:len(head)]) < .65:
                 return None
             if final and not _hybrid_preserves(self.base, text, prefix=True):
+                self.fact_conflict = True
                 return None
             return text, self.lang, score
         return _merge_chunk(self.base, text), self.lang, score
 
+def _cpu_probe_owner(ch):
+    """A successful alternate-language read can follow a split in this channel only."""
+    if (isinstance(asr, NemotronASR) and cpu_product_mode() and asr.device == "cpu"
+            and getattr(ch, "shared", False) and getattr(ch, "aux", None) is not None
+            and ch._own and not ch._aux_owned and not ch.hidden and not ch.vis_dead
+            and sess.lang_mode == "manual" and sess.staff_lang and sess.cust_lang
+            and sess.staff_lang != sess.cust_lang and ch._owner_live()
+            and ch.utt_id not in sess.dropped):
+        return (sess.epoch, sess.lang_rev, sess.staff_lang, sess.cust_lang, sess.mic_profile)
+    return None
+
+def _cpu_stream_ok(ch):
+    return (cpu_product_mode() and getattr(asr, "cpu_hybrid", False)
+            and ch.shared and ch.aux is not None and ch.diar is None
+            and ch._own and not ch._aux_owned and not ch.hidden and not ch.vis_dead
+            and not ch._cpu_restored and not ch._skip_spans and ch.brk_i is None
+            and sess.lang_mode == "manual" and sess.staff_lang and sess.cust_lang
+            and sess.staff_lang != sess.cust_lang and ch._owner_live()
+            and ch.utt_id not in sess.dropped)
+
+def _cpu_close(ch, *, retry=False):
+    turn = getattr(ch, "_cpu_stream", None)
+    if turn is None:
+        return
+    ch._cpu_stream = None
+    try:
+        turn.close()
+    except Exception as exc:
+        dlg_log(f"cpu stream release: {type(exc).__name__}")
+        retry = True
+    if retry:
+        turn.engine.cpu_preview_after = time.monotonic() + CM_OVERLOAD_COOL
+
+def _cpu_stream_display(ch, turn, obs):
+    # Open or extend a caption gated for this side. No draft MT,
+    # speaker state, language votes, live_text or recovery cursor changes.
+    if not obs or not PIN_TEXT_TRUST <= obs.score <= 1.:
+        return
+    if not turn.shown:
+        if len(_norm_cmp(obs.stable)) < 3:
+            return
+        key = (ch.utt_id, sess.staff_lang, sess.cust_lang)
+        Channel._cpu_publish_caption(ch, key, turn.side, obs.stable, obs.lang, obs.score)
+        if ch._cpu_caption_role == turn.side:
+            turn.shown = ch._cpu_caption_text
+        return
+    text = _merge_chunk(ch.rec_text, obs.stable) if turn.start else obs.stable
+    text = strip_latin_intruders(text, (sess.staff_lang, sess.cust_lang))
+    prev = _norm_cmp(turn.shown)
+    line = _norm_cmp(text)
+    if (not prev or len(line) < len(prev) + 2 or not line.startswith(prev)
+            or not _hybrid_preserves(turn.shown, text, prefix=True)
+            or text_garbage(text) or not text_lang_proof(text, turn.lang)
+            or ch._text_authority(turn.side, text) != turn.side
+            or (turn.side == "staff" and (sess.dialog_state != "open"
+                                           or not _staff_source_ok(text, turn.lang)))):
+        return
+    turn.shown = text
+    hub.broadcast(dict(type="partial", chan=turn.side, id=ch.utt_id, session=ch.epoch,
+                       text=text, lang=turn.lang, lang_prob=obs.score))
+
+def _cpu_stream_tick(ch, now):
+    """Use only slack between ordinary reads. Never accumulate decoder jobs."""
+    turn = getattr(ch, "_cpu_stream", None)
+    pressure = getattr(asr, "cpu_pressure", None)
+    busy = pressure is not None and (pressure.busy(now) or pressure.limit)
+    if busy and turn is None:
+        return
+    # The ordinary cadence can be several seconds on a CPU. Start just
+    # the first encoder step off that cadence, without publishing early.
+    if (turn is None and sess.dialog_state == "wait_client"
+            and not getattr(ch, "_cpu_warm_checked", False)
+            and not getattr(ch, "_cpu_caption_attempt", False)
+            and not getattr(ch, "_cpu_stream_attempt", False)
+            and getattr(asr, "threads", 0) >= 5 and getattr(asr, "cpu_hybrid", False)
+            and getattr(asr, "cpu_opening_stream", True)
+            and now >= getattr(asr, "cpu_preview_after", 0.)
+            and 1.08 * SR <= ch.voiced_n * 512 < max(MIN_FIRST_S, 1.65) * SR
+            and 1.28 * SR <= ch.buf_n <= 2.24 * SR
+            and not getattr(mt, "_cpu_requests", None) and not asr.lock.locked()
+            and Channel._cpu_caption(ch, "client", warm=True)):
+        turn = getattr(ch, "_cpu_stream", None)
+    if turn is None and (getattr(ch, "_cpu_stream_attempt", False)
+                         or now < getattr(asr, "cpu_preview_after", 0.)
+                         or not (ch._cpu_caption_role or ch.vis and ch.rec_text
+                                 or getattr(ch, "_cpu_deferred_side", None))):
+        return
+    if (not _cpu_stream_ok(ch)
+            or turn and (turn.engine is not asr or turn.key != _HybridTurn.identity(ch))):
+        _cpu_close(ch)
+        return
+    if turn:
+        obs = turn.collect()
+        if turn.slow or turn.failed:
+            _cpu_close(ch, retry=True)
+            # An unsupported stream may fail on its very first packet.
+            # Reuse the existing bounded caption once if no speech was
+            # published. A slow decoder gets no extra work.
+            if (turn.failed and not turn.shown and turn.spent < .10
+                    and turn.cursor - turn.start <= 4 * CpuStream.PACKET
+                    and not ch._cpu_caption_role and not ch.rec_lang
+                    and not mt_busy.is_set() and mtq.empty()):
+                ch._cpu_caption_attempt = False
+                ch._cpu_caption_after = 0.
+                if not turn.warming:
+                    Channel._cpu_caption(ch, turn.side)
+            return
+        if turn.warming:
+            # Compute during pre-roll, but keep the original minimum
+            # speech and fresh side checks before any UI event.
+            if ch.voiced_n * 512 < max(MIN_FIRST_S, 1.65) * SR:
+                obs = None
+            elif ch._pair_side_witness()[0] == "staff":
+                _cpu_close(ch)
+                return
+            else:
+                turn.warming = False
+                obs = turn.observation
+        if obs:
+            if not turn.continuous(ch.buf, _turn_pcm):
+                _cpu_close(ch)
+                return
+            _cpu_stream_display(ch, turn, obs)
+        if turn.pending is not None:
+            return
+        if turn.cursor - turn.start >= turn.limit:
+            turn.close()  # retain only the bounded observation for the normal read
+            return
+    if (busy or mt_busy.is_set() or not mtq.empty() or getattr(mt, "_cpu_requests", None)
+            or asr.lock.locked() or ch.q.qsize() > 1 or now - ch._tref > .20 or now - ch.last_voice > .15
+            or ch._part_itv >= CPU_PARTIAL_MAX):
+        return
+    peer = None
+    if turn is None:
+        deferred = False
+        if ch.rec_blocks:
+            if not ch.vis or not ch.rec_text or not ch.rec_lang:
+                return
+            side = ch._col_of_lang(ch.rec_lang)
+            shown = ch.rec_text
+        elif ch._cpu_caption_role:
+            side = ch._cpu_caption_role
+            shown = getattr(ch, "_cpu_caption_text", "")
+        else:
+            # The MT worker may have finished since the one caption slot.
+            # An old peak in queue age is not live load. Recheck both
+            # physical evidence and live pressure before one short attempt.
+            if (not ch._cpu_caption_ready() or ch.buf_n > 4.16 * SR
+                    or now - _sat_t < .7 or now - ch._tref > .10 or ch.q.qsize()):
+                return
+            side = ch._cpu_deferred_side
+            ch._cpu_deferred_side = None
+            current, source = ch._cpu_side_evidence(turn=ch.turn, witness_only=True)
+            if current != side or source not in ("pair", "stereo"):
+                return
+            # With only a customer reference the pair may still vote
+            # customer during an unambiguous new arrival. Do not spend
+            # a speculative pass on that disputed language. The ordinary
+            # read will reassess the longer interval independently.
+            if (side == "client" and source == "pair" and Channel._client_departure(
+                    ch, getattr(ch, "turn_cap", None), ch._tref) in ("brief", "rise")):
+                return
+            shown, deferred = "", True
+        if (not (shown or deferred) or side not in ("staff", "client")
+                or side == "staff" and sess.dialog_state != "open"):
+            return
+        lang = sess.staff_lang if side == "staff" else sess.cust_lang
+        if ch.rec_lang and lang != ch.rec_lang:
+            return
+        lo = max(0, ch.rec_blocks - int(ASR_CHUNK_OVERLAP_S * SR / 512))
+        n = len(ch.buf)
+        if not 1.28 * SR <= (n-lo) * 512 <= (4.16 if deferred else 3.84) * SR:
+            return
+        ch._cpu_stream_attempt = True
+        raw = _turn_pcm(ch.buf, lo, n)
+        if ch._is_quiet(raw):
+            return
+        selected = ch._asr_input(raw, n)
+        if selected is not raw:
+            peer = selected
+        turn = ch._cpu_stream = CpuStream(asr, _HybridTurn.identity(ch), lang, side, lo, shown,
+                                         deferred=deferred)
+    if turn.submit(ch.buf, _turn_pcm, ch._asr_input, peer=peer) is False:
+        _cpu_close(ch)
+
+def _cpu_evidence(ch, pcm, start):
+    turn = getattr(ch, "_cpu_stream", None)
+    if turn is None:
+        return None
+    try:
+        if (not turn.warming and turn.engine is asr and turn.key == _HybridTurn.identity(ch)
+                and _cpu_stream_ok(ch)):
+            turn.collect()
+            return turn.matching(pcm, start)
+    except Exception as exc:
+        turn.failed = True
+        dlg_log(f"cpu stream discarded: {type(exc).__name__}")
+    finally:
+        _cpu_close(ch, retry=turn.slow or turn.failed)
+    return None
+
+def _cpu_hybrid_choice(obs, ordinary, tokens, samples):
+    # A draft never gets a vote on language, silence or speaker identity.
+    text, lang, score = ordinary
+    if (not obs or not text or lang != obs.lang or not tokens or len(tokens) != 1
+            or not obs.tokens or len(obs.tokens) != 1 or not PIN_TEXT_TRUST <= obs.score <= 1.
+            or not .90 <= (score or 0.) <= 1. or samples < obs.samples):
+        return None
+    try:
+        detect = getattr(_audio_rs, "hybrid_prefix_gap", None)
+        negative = _HYBRID_NEGATIVE.get(lang)
+        if (not detect or not negative or text.startswith(obs.stable)
+                or obs.tokens[0][1] != obs.stable):
+            return None
+        reading = detect(obs.text, obs.stable, text, obs.samples * 1000 // SR,
+                         samples * 1000 // SR, _hybrid_packet(obs.tokens), _hybrid_packet(tokens))
+        if (reading and negative.findall(text) == negative.findall(reading)
+                and same_quantities(text, reading, lang)
+                and _fact_classify(text) == _fact_classify(reading)
+                and _hybrid_negations(text) == _hybrid_negations(reading)
+                and _rt_rel_offsets(text) == _rt_rel_offsets(reading)
+                and _hybrid_preserves(text, reading) and text_lang_proof(reading, lang)
+                and not text_garbage(reading)
+                and (lang != sess.staff_lang or _staff_source_ok(reading, lang))):
+            return reading, lang, score
+    except Exception as exc:
+        dlg_log(f"cpu stream validation: {type(exc).__name__}")
+    return None
+
 def _end_preview(ch):
+    _cpu_close(ch)
     turn = getattr(ch, "_hybrid", None)
     if turn is not None:
         ch._hybrid = None
         if turn.pool is not None:
             turn.pool.shutdown(wait=True, cancel_futures=True)
         turn.engine.cancel_preview(turn)
+
+_ClockSample = namedtuple("_ClockSample", "uid turn start end key proof secs vector")
 
 class Channel:
     ""
@@ -4292,7 +5076,7 @@ class Channel:
         return None, "none", 0.0
 
     def _cpu_side_evidence(self, t0=None, t1=None, turn=None, center=None,
-                           center_n=None):
+                           center_n=None, *, witness_only=False):
         ""
         # Backlog can put the live devices several seconds ahead of the
         # worker. Use one capture interval for the pair AND simple levels.
@@ -4309,13 +5093,17 @@ class Channel:
                 r2, w2 = None, 0.0
             if r2 and (w2 or 0.0) >= BAL_WITNESS_W:
 
-                self._side_record(r2, "stereo", w2 or 0.0, turn)
+                if not witness_only:
+                    self._side_record(r2, "stereo", w2 or 0.0, turn)
                 return r2, "stereo"
 
         ps, pc = self._pair_side_witness(t0, t1)
         if ps is not None:
-            self._side_record(ps, "pair", pc, turn)
+            if not witness_only:
+                self._side_record(ps, "pair", pc, turn)
             return ps, "pair"
+        if witness_only:
+            return None, "none"
 
         ac2 = getattr(self, "ac", None)
         if ac2 is not None:
@@ -4438,7 +5226,8 @@ class Channel:
         ac = getattr(self, "ac", None)
         shift = None
         focused = (side == "client" and prov == "calib" and conf >= _bc
-                   and isinstance(ac, PairEngine) and ac.stronger_client_position(t0, t1))
+                   and isinstance(ac, PairEngine) and ac.stronger_client_position(
+                       t0, t1, allow_quiet_dip=cpu_product_mode()))
         if (ps == side == "client" and tier == "pair"
                 and not (w_role and w_wt >= _bw)):
             shift = Channel._client_departure(self, t0, t1)
@@ -4498,6 +5287,10 @@ class Channel:
         if (speaker is not None and isinstance(ac, PairEngine)
                 and ac.profile in ("dual_omni", "dual_cardioid")):
             out["pair_clock"] = ac.sync_code(t0, t1)
+            if (out["pair_clock"] == "unsync" and ac.profile == "dual_omni"
+                    and side == "staff" and not sess.staff_confirmed
+                    and not cpu_product_mode()):
+                out["clock_voice"] = ac.clock_voice_evidence(t0, t1)
         if isinstance(ac, PairEngine) and ac.profile == "dual_cardioid" and speaker is not None:
             ok, reason = ac.teach_ok(t0, t1)
             out["mixed_voice"] = not ok and reason == "two-voices"
@@ -4734,8 +5527,15 @@ class Channel:
             self._aux_owned = True
             self._begin_turn(time.monotonic(), tref=seg["t0"], blk="b")
             self._aux_turn = getattr(self, "turn", 0)
+            # Without diarization _begin_turn only starts a meter. Open
+            # the pending UI once before publishing this auxiliary text.
+            if getattr(self, "diar", None) is None:
+                hub.broadcast(dict(type="listen", chan="pending", id=self.utt_id,
+                                   session=self.epoch, on=True))
         elif self._aux_turn != getattr(self, "turn", 0):
 
+            return
+        if self.utt_id in sess.dropped or getattr(self, "closed_id", None) == self.utt_id:
             return
         self._aux_partial_epoch = self.epoch
         self._aux_partial_seq0 = int(seg["seq0"])
@@ -4745,10 +5545,24 @@ class Channel:
         self.last_lang = norm_lang(lang)
         self.last_prob = float(prob or 0.0)
         disp = strip_latin_intruders(text, (sess.staff_lang, sess.cust_lang))
-        hub.broadcast({"type": "partial", "chan": "pending",
+        hub.broadcast({"type": "partial", "chan": "pending", "session": self.epoch,
                        "id": self.utt_id, "text": disp,
                        "lang": self.rec_lang, "lang_prob": self.last_prob})
         self.shown = True
+
+    def _aux_preview_done(self, *, drop=False):
+        """End a published CPU preview only while this very turn owns it."""
+        if (not getattr(self, "_aux_owned", False)
+                or getattr(self, "_aux_partial_seq0", None) is None
+                or getattr(self, "_aux_turn", None) != self.turn
+                or getattr(self, "_aux_partial_epoch", None) != self.epoch
+                or not self._owner_live()):
+            return
+        self._aux_partial_seq0 = None
+        if drop:
+            hub.broadcast(dict(type="dropped", id=self.utt_id, session=self.epoch))
+        hub.broadcast(dict(type="listen", chan="pending", id=self.utt_id,
+                           session=self.epoch, on=False))
 
     def _aux_cancel(self, why: str) -> None:
         ""
@@ -5063,6 +5877,7 @@ class Channel:
                 lang = getattr(self, "rec_lang", None)
                 prob = getattr(self, "last_prob", 0.0)
         if not (text or "").strip():
+            Channel._aux_preview_done(self, drop=True)
 
             self.speaking = False
             self._aux_owned = False
@@ -5072,6 +5887,7 @@ class Channel:
             self._aux_partial_seq0 = None
             return
         if text_garbage(text):
+            Channel._aux_preview_done(self, drop=True)
 
             self.speaking = False
             self._aux_owned = False
@@ -5108,12 +5924,14 @@ class Channel:
             try:
                 self.finish_utt(text, lang, prob, role="client",
                                 audio=audio, dur=dur)
+                Channel._aux_preview_done(self)
             finally:
                 self._aux_iv = None
 
             self._aux_tag_entry(
                 seg, prov, self._pair_voice_verdict(seg["t0"], seg["t1"]))
         except Exception as e:
+            Channel._aux_preview_done(self, drop=True)
 
             self._claims_release(seg["t0"], seg["t1"], "aux")
             self._aux_asr_done.discard(key)
@@ -5623,6 +6441,14 @@ class Channel:
         uid = getattr(self, "utt_id", None)
         _end_preview(self)
         self._src_aborted = int(getattr(self, "turn", 0))
+        # A source switch can replace an auxiliary preview before VAD
+        # cancels it. Retire just that owner, not a queued independent
+        # reply. A stale auxiliary ID would otherwise block every later
+        # block of the primary turn, including its final silence.
+        if getattr(self, "_aux_owned", False) and getattr(self, "_aux_turn", None) == self._src_aborted:
+            self._aux_owned = False
+            self._aux_turn = 0
+            self._aux_partial_seq0 = None
 
         fin = uid is not None and uid in sess.final_ids
         if uid and not fin:
@@ -6276,6 +7102,8 @@ class Channel:
         self.buf_n = self.voiced_n = 0
         self._drop_tail = self._src_head = self._cap_overlap = None
         self._reply_check_at = self._reply_matched_at = None
+        self._cpu_caption_text = ""
+        self._cpu_probe = self._cpu_spoken_end = None
 
     def run(self):
         try:
@@ -6529,6 +7357,9 @@ class Channel:
         self._catchup_after_final = False
         self._drain_until = None
         self._gap_n = int(getattr(self, "_gap_n", 0)) + 1
+        with sess.lock:
+            if getattr(self, "epoch", None) == sess.epoch:
+                sess.voice["staff"].pop("clock_pending", None)
         self._gap_dropped_n = (int(getattr(self, "_gap_dropped_n", 0))
                                + int(dropped))
         try:
@@ -6721,6 +7552,9 @@ class Channel:
         _sb[_sk] = int(_sb.get(_sk, 0)) + 1
         p = self.vad.prob(block)
         now = time.monotonic()
+        pressure = getattr(asr, "cpu_pressure", None)
+        if pressure is not None:
+            pressure.busy(now, translating=mt_busy.is_set() or bool(getattr(mt, "_cpu_requests", None)))
         self._tref = tref
 
         if t_cap is not None:
@@ -6851,7 +7685,15 @@ class Channel:
             try:
 
                 if getattr(asr, "hybrid_enabled", False) and self.speaking:
-                    Channel._feed_preview(self)
+                    if getattr(asr, "cpu_hybrid", False):
+                        try:
+                            _cpu_stream_tick(self, now)
+                        except Exception as exc:
+                            _cpu_close(self, retry=True)
+                            self._cpu_stream_attempt = True
+                            dlg_log(f"cpu stream skipped: {type(exc).__name__}")
+                    else:
+                        Channel._feed_preview(self)
                 _plim = 0 if relief(show=True) else PARTIAL_MAX_Q
                 if p >= VAD_ON and self.q.qsize() <= _plim \
                         and now - self.last_partial > self._cadence():
@@ -7101,6 +7943,9 @@ class Channel:
         self._stuck_win = None
         self._stuck_hits = 0
         self._blank_at_cursor = None
+        self._hybrid_mixed = None
+        self._hybrid_silent_edge = None
+        self._hybrid_join = None
         self._pin_fixed = False
 
         self._skip_spans = []
@@ -7109,9 +7954,14 @@ class Channel:
         self._lang_hyp = self._lang_hyp_src = False
         self._lang_recheck_done = False
         self._cpu_opening = self._cpu_rejected_pin = None
+        self._cpu_probe = None
         self._cpu_caption_attempt = False
+        self._cpu_warm_checked = False
         self._cpu_caption_role = None
-        self._cpu_return = self._cpu_recovery_at = None
+        self._cpu_caption_text = ""
+        self._cpu_stream_attempt = False
+        self._cpu_deferred_side = None
+        self._cpu_return = self._cpu_recovery_at = self._cpu_spoken_end = None
         self._cpu_restored = 0
 
         self.done_text = ""
@@ -10285,7 +11135,13 @@ class Channel:
                         f"(потолок {STUCK_ATTEMPTS})")
             return
 
-        alt = self._silent_probe(lo, hi)
+        owner = _cpu_probe_owner(self)
+        probe = CpuProbeRead() if owner else None
+        with probe.bind(record=True) if probe else nullcontext():
+            alt = self._silent_probe(lo, hi)
+        if (alt and probe and owner == _cpu_probe_owner(self)
+                and Channel._cpu_cardioid_boundary(self, lo, hi, alt, probe)):
+            return
         if (alt is not None and not (self.live_text or "")
                 and not getattr(self, "_pin_fixed", False)
                 and not self.vis_dead):
@@ -10298,11 +11154,17 @@ class Channel:
                     f"{STUCK_ATTEMPTS} чтения подряд — окно блоков {lo}-{hi} "
                     f"прочитано в {alt[0]} ({len(alt[1])} знаков), пин пузыря "
                     f"исправлен на {alt[0]}, окно перечитается")
-            return
-        if alt is not None and self._speaker_change(
+            handled = True
+        else:
+            handled = alt is not None and self._speaker_change(
                 lo, alt[0],
                 f"пин молчит {STUCK_ATTEMPTS} чтения подряд, окно блоков "
-                f"{lo}-{hi} прочитано в {alt[0]} ({len(alt[1])} знаков)"):
+                f"{lo}-{hi} прочитано в {alt[0]} ({len(alt[1])} знаков)")
+        # _speaker_change may have created a new turn. Bind only after the
+        # cut, including the case where the final will revisit a skipped span.
+        if alt and probe and probe.saved and owner == _cpu_probe_owner(self):
+            self._cpu_probe = (owner, self.utt_id, alt[0], probe)
+        if handled:
             return
         self.rec_blocks = max(int(getattr(self, "rec_blocks", 0)), hi)
         self._stuck_win = None
@@ -10314,6 +11176,108 @@ class Channel:
             dlg_log(f"dbg chunk skip ({self.utt_id}): окно блоков {lo}-{hi} "
                     f"{STUCK_ATTEMPTS} раз без текста — помечаю прочитанным, "
                     f"звук добьёт финал")
+
+    def _cpu_cardioid_boundary(self, lo, hi, other=None, probe=None, *, onset=None):
+        """Recheck a language change against the paired recording before splitting."""
+        ac = getattr(self, "ac", None)
+        cursor = self.rec_blocks
+        owner = _cpu_probe_owner(self)
+        next_lang = sess.cust_lang if self.rec_lang == sess.staff_lang else sess.staff_lang
+        if (not owner or sess.mic_profile != "dual_cardioid" or not isinstance(ac, PairEngine)
+                or not self.rec_text or not self.live_text or self._skip_spans
+                or not self._turn_language_matches(self.rec_lang)
+                or (other and other[0] != next_lang)
+                or not text_lang_proof(self.rec_text, self.rec_lang)
+                or text_lang_proof(self.rec_text, next_lang)
+                or (other and text_lang_proof(other[1], self.rec_lang))
+                or not 0 < lo <= cursor < hi <= len(self.buf)
+                or getattr(self, "_cpu_restored", 0)):
+            return False
+        if onset is not None and (other is not None or probe is not None
+                                  or (onset - cursor)*512 < 2*ac.win_s*SR):
+            return False
+        uid = self.utt_id
+        trusted = bool(other and probe and probe.covers(next_lang, (hi-lo)*512, PIN_TEXT_TRUST))
+        if not trusted and (hi != len(self.buf) or getattr(self, "_cpu_recovery_at", None) == cursor):
+            return False
+        # A relative change on both inputs determines the cut. The pin
+        # needs independent language evidence, even for a calibrated pair.
+        start = max(self.buf_pre, lo - round(3*SR/512))
+        ts = self._buf_t
+        if (len(ts) < hi or len(self._buf_v) < hi or start >= lo or any(t is None for t in ts[start:hi])
+                or any(abs(b-a-512/SR) > .004 for a,b in zip(ts[start:hi-1], ts[start+1:hi]))):
+            return False
+        at = ac.cardioid_transition(ts[start], ts[hi-1])
+        if at is None and trusted:
+            # A short overlap may contaminate the initial pair of windows.
+            # Use a longer prefix of this same turn, with identical clock,
+            # ownership and transition requirements.
+            earlier = max(self.buf_pre, lo - round(6*SR/512))
+            if (earlier < start and all(t is not None for t in ts[earlier:start])
+                    and all(abs(y-x-512/SR) <= .004 for x,y in zip(ts[earlier:start],ts[earlier+1:start+1]))):
+                start = earlier
+                at = ac.cardioid_transition(ts[start], ts[hi-1])
+        if at is None:
+            return False
+        cut = min(range(start,hi), key=lambda k: abs(ts[k] - at)) + 1
+        # The known head can end close to a read boundary. Check speech
+        # immediately around the step, including the already confirmed head,
+        # without moving any committed audio into the new turn.
+        width = math.ceil(2 * ac.win_s * SR / 512)
+        if (not cursor <= cut < hi or cut*512 < THIRD_TRUST_S*SR
+                or (onset is not None and not cut + width <= onset < hi)
+                or min(cut-start, hi-cut) < width
+                or min(sum(self._buf_v[cut-width:cut]), sum(self._buf_v[cut:cut+width]))*512 < .65*SR
+                or (self.brk_i is not None and
+                    (getattr(self, "brk_src", None) != "pause" or abs(self.brk_i-cut)*512 > ac.win_s*SR))):
+            return False
+        if not trusted:
+            # Do this before a blank on the old pin can close the whole
+            # turn. Only a disjoint, independently verified reply counts.
+            if not 2*SR <= (hi-cut)*512 <= ASR_CHUNK_S*SR:
+                return False
+            self._cpu_recovery_at = cursor
+            try:
+                raw = _turn_pcm(self.buf, cut, hi)
+                if onset is not None:
+                    # An accepted word on the old pin could be another
+                    # conversation. Only the opposite, already identified
+                    # position may supply an independent reply here.
+                    side = getattr(self, "_turn_blk_src", None)
+                    peer = "b" if side == "a" else "a"
+                    role = "staff" if next_lang == sess.staff_lang else "client"
+                    if (side not in ("a", "b") or ac.role_for_side(peer) != role
+                            or not ac.sync_reliable(ts[start], ts[hi-1])):
+                        return False
+                    before = self._src_quality(ac, ts[start], ts[cut]-ac.win_s/2)
+                    old, new = before.get(side), before.get(peer)
+                    if (not old or not new or old[2] or new[2]
+                            or min(old[1], new[1]) < AC_SRC_MIN_FR
+                            or old[0] - new[0] < AC_SRC_GAIN_DB):
+                        return False
+                    pcm = Channel._asr_input(self, raw, hi, reply=True)
+                    if pcm is raw:
+                        return False
+                else:
+                    pcm = Channel._asr_input(self, raw, hi)
+                text, lang, score = self._asr_pin(pcm, next_lang)
+            except Exception as exc:
+                dlg_log(f"cpu reply unavailable ({uid}): {type(exc).__name__}")
+                return False
+            if (lang != next_lang or not text or not PIN_TEXT_TRUST <= (score or 0.) <= 1.
+                    or text_garbage(text) or not text_lang_proof(text, lang)
+                    or text_lang_proof(text, self.rec_lang)):
+                return False
+        if (self.utt_id != uid or self.rec_blocks != cursor or not self._owner_live()
+                or owner != _cpu_probe_owner(self) or not self._sentence_break(cut, hard=True)):
+            return False
+        # Never use the mixed reading. A separate verified reply covers
+        # exactly the first blocks of the new turn, just like a manual suffix.
+        self.rec_lang, self._lang_hyp, self.split_prev = next_lang, False, None
+        if onset is not None:
+            self.rec_text, self.rec_blocks = text, hi-cut
+            self.last_lang, self.last_prob = next_lang, score
+        return True
 
     def _cardioid_prior(self, lo, hi, current, lead):
         """Confirm the last successful input with context, return just [lo, hi)."""
@@ -10403,7 +11367,223 @@ class Channel:
             return False
         return self._det_lang(aud[-width:], candidates) == current
 
-    def _pair_language_break(self, lo, hi, current, detected, candidates):
+    def _hybrid_staff_read(self, turn, lo, hi, chosen, detected):
+        """Keep one coherent peer recording on the first reply after a split."""
+        if (getattr(sess, "mic_profile", None) != "dual_omni"
+                or not getattr(turn, "background", False) or turn.lo or turn.pause is not None
+                or not getattr(self, "sent_chain", 0) or getattr(self, "brk_i", None) is not None
+                or detected != sess.staff_lang or turn.lang != detected or not turn.continuous(self)
+                or not 0 < self.rec_blocks < hi - lo or hi != len(self.buf)
+                or not 0 <= lo*512 <= min(.32, ASR_CHUNK_OVERLAP_S)*SR
+                or chosen.size != (hi - lo)*512 or chosen.size > ASR_CHUNK_S*SR
+                or getattr(self, "_extra_reads", 0) or overloaded()
+                or getattr(self, "_cpu_restored", 0) or getattr(self, "_diar_gap", False)
+                or getattr(self, "done_text", "") or getattr(self, "seg_items", None)
+                or not Channel._opening_staff(self, detected, self.last_prob, self.rec_text)):
+            return None
+        # The rolling detector can have skipped a few leading frames. Require
+        # the same synchronized alternative over the complete interval.
+        original = _turn_pcm(self.buf, 0, hi)
+        peer = Channel._asr_input(self, original, hi) if lo else chosen
+        if (peer is original or peer.size != hi*512
+                or not np.array_equal(peer[lo*512:], chosen)):
+            return None
+        # Use the normal chunk budget from the onset. Leave any excess
+        # frames unread for the next language check and the next speaker.
+        if lo:
+            original, peer = original[:chosen.size], peer[:chosen.size]
+        read = Channel._context_end(self, peer, self.rec_text, detected, self.last_prob,
+                                    whole=True, rescue=False, paired_prefix=True)
+        if (not read or read[1] != detected or not PIN_TEXT_TRUST <= read[2] <= 1.
+                or not _staff_source_ok(read[0], read[1]) or not turn.continuous(self)
+                or re.findall(r"\d+", self.rec_text) != re.findall(r"\d+", read[0])
+                or _hybrid_negations(read[0]) != _hybrid_negations(self.rec_text)
+                or not _hybrid_preserves(read[0], self.rec_text, prefix=True)):
+            return None
+        return original, peer, read
+
+    def _hybrid_opening_break(self, turn, lo, hi):
+        """The full rolling window can still vote for the first client during a handoff."""
+        if (getattr(sess, "mic_profile", None) != "dual_omni" or sess.cust_lang
+                or sess.lang_mode != "auto" or getattr(self, "resolved", None) != "client"
+                or not getattr(turn, "background", False) or turn.lo or turn.pause is not None
+                or getattr(self, "brk_i", None) is not None or not self.rec_text
+                or turn.lang not in SUPPORTED or turn.lang == sess.staff_lang
+                or not sess.staff_lang or not turn.continuous(self)):
+            return False
+        lo = max(lo, self.rec_blocks)
+        if (hi-lo)*512 < (DET_HEAD_S+THIRD_TRUST_S)*SR:
+            return False
+        return Channel._pair_language_break(
+            self, lo, hi, turn.lang, sess.staff_lang, None, opening=turn)
+
+    def _hybrid_mark(self):
+        """Identity of the last accepted window, without retaining its text."""
+        return (self.utt_id, self.rec_blocks, self.rec_lang, getattr(self, "_turn_blk_src", None),
+                sess.epoch, sess.lang_rev)
+
+    def _hybrid_blank(self, lo, hi, reason):
+        """One early LID opportunity after a mixed reading followed by a short RNNT blank."""
+        mark = getattr(self, "_hybrid_mixed", None)
+        if mark is None:
+            return
+        self._hybrid_mixed = None
+        if (reason != "no_speech" or mark != Channel._hybrid_mark(self)
+                or getattr(self, "_stuck_win", None) != (lo, hi)
+                or getattr(self, "_preview_tried", None) != self.utt_id or getattr(self, "_hybrid", None)
+                or not 0 <= lo <= self.rec_blocks < hi == len(self.buf)
+                or not DET_HEAD_S*SR <= (hi-lo)*512 < THIRD_TRUST_S*SR
+                or not self._own or self.stop_evt.is_set() or overloaded()
+                or getattr(self, "_aux_owned", False) or getattr(self, "_diar_gap", False)
+                or sess.mic_profile != "dual_omni" or not sess.cust_lang
+                or not Channel._turn_language_matches(self, self.rec_lang)):
+            return
+        interval = self._cadence()
+        if interval > max(PARTIAL_EVERY, GPU_PARTIAL_EVERY):
+            return  # preserve adaptive backoff on slow hardware
+        # Schedule from the actual frame deficit, with one block of margin.
+        # The normal capture loop still checks voice, queue and audio length.
+        left = math.ceil(THIRD_TRUST_S*SR/512) - (hi-lo)
+        self.last_partial -= max(0., interval - (left+1)*512/SR)
+
+    def _hybrid_pause_break(self, lo, hi, current, other):
+        """A growing blank window must not pin a bilingual conversation to its first syllables."""
+        saved = getattr(self, "_hybrid_silent_edge", None)
+        if saved is None:
+            return False
+        key, prior_lo, cut = saved
+        prev = getattr(self, "_stuck_win", None)
+        if (hi-cut)*512 < THIRD_TRUST_S*SR or prev == (lo,cut):
+            return False
+        self._hybrid_silent_edge = None
+        if (not prev or prev[0] != lo or prior_lo != lo or not cut < prev[1] < hi
+                or key != Channel._hybrid_mark(self) or not self.rec_text or not self.rec_blocks
+                or current != self.rec_lang or not current or not other or current == other
+                or {current, other} != {sess.staff_lang, sess.cust_lang}
+                or sess.mic_profile != "dual_omni" or not self.shared or self._aux_owned
+                or (self.resolved is not None and not Channel._turn_language_matches(self, current))
+                or not self._own or self.hidden or self.vis_dead or self.stop_evt.is_set() or overloaded()
+                or getattr(self, "_diar_gap", False) or self._turn_gen != self._src_gen
+                or (self.brk_i is not None and self.brk_src != "pause")
+                or not getattr(asr, "hybrid_enabled", False) or not asr_on_card()):
+            return False
+        ts, flags = self._buf_t, self._buf_v
+        pause = math.ceil(SENT_SPLIT_PAUSE_S*SR/512)
+        if (not 0 <= lo <= self.rec_blocks < cut < hi <= min(len(ts),len(flags),len(self.buf))
+                or not 0 < pause <= cut-lo or any(flags[cut-pause:cut])
+                or (cut-lo)*512 < DET_HEAD_S*SR or not ts[lo]
+                or any(t is None or not 0 < t-p < .07 for p,t in zip(ts[lo:hi-1],ts[lo+1:hi]))
+                or any(b > cut for _,b in getattr(self, "_skip_spans", ()))):
+            return False
+        # A real pause gives a timestamp, not a speaker. The normal paired
+        # handoff still has to prove a spatial change and both languages.
+        width = int(3*SR/512)
+        a, b = max(lo,cut-width), min(hi,cut+width)
+        if min(sum(flags[a:cut]),sum(flags[cut:b]))*512 < .85*SR:
+            return False
+        return Channel._pair_language_break(self, a, b, current, other, None, stalled=(key,cut))
+
+    def _hybrid_resume_check(self, turn):
+        """Advance a cancelled preview's language check only for a short mixed head."""
+        if (not getattr(turn, "background", False) or turn.lo or turn.pause is not None
+                or getattr(self, "brk_src", None) != "pause" or self.resolved != "client"
+                or sess.mic_profile != "dual_omni" or sess.cust_lang or sess.lang_mode != "auto"
+                or not isinstance(getattr(self, "ac", None), PairEngine)
+                or self.hidden or self._aux_owned or getattr(self, "_diar_gap", False)
+                or getattr(self, "_cpu_restored", 0) or not asr_on_card() or overloaded()
+                or not turn.continuous(self) or not Channel._turn_language_matches(self, turn.lang)
+                or self._cadence() > max(PARTIAL_EVERY, GPU_PARTIAL_EVERY)):
+            return False
+        lo, hi, ts = self.rec_blocks, len(self.buf), self._buf_t
+        if (self.brk_i != hi-1 or len(ts) != hi or not 0 < lo < hi-1
+                or (hi-lo)*512 < (DET_HEAD_S+3)*SR or not ts[lo]
+                or any(t is None or not 0 < t-p < .07 for p,t in zip(ts[lo:-1],ts[lo+1:]))):
+            return False
+        at = self.ac.level_transition(ts[lo], ts[-1])
+        if at is None or not ts[lo] < at <= ts[-1]-3.:
+            return False
+        # Only the rollback path needs help. If the ordinary disjoint
+        # probes fit, leave the incoming speaker's first window intact.
+        cut = min(range(lo, hi), key=lambda i: abs(ts[i]-at)) + 1
+        return (cut-lo)*512 < DET_HEAD_S*SR
+
+    def _hybrid_recovery_head(self, lo, hi, capture, selected, current, other):
+        """After a pause rollback, consume only the verified opening of a mixed window."""
+        if (getattr(sess, "mic_profile", None) != "dual_omni" or sess.cust_lang
+                or getattr(self, "_hybrid", None) or getattr(self, "_preview_tried", None) != self.utt_id
+                or not (getattr(asr, "_preview_session", None) or getattr(asr, "preview_shared", False))
+                or getattr(self, "brk_src", None) != "pause" or self.brk_i is None
+                or getattr(self, "resolved", None) != "client" or not self._own
+                or not self.rec_text or not Channel._turn_language_matches(self, current)
+                or other != sess.staff_lang or current != self.rec_lang
+                or getattr(self, "_aux_owned", False) or getattr(self, "_skip_spans", None)
+                or getattr(self, "_diar_gap", False) or not asr_on_card() or overloaded()):
+            return None
+        # The head was verified in do_partial. Keep both language probes
+        # disjoint and never mark the rest as read, even when ASR returns blank.
+        head, width = int(DET_HEAD_S*SR/512), int(3*SR/512)
+        end = lo + head
+        ts = self._buf_t
+        if (not 0 <= lo <= self.rec_blocks < end <= self.brk_i < hi <= len(ts)
+                or hi-end < width or capture.size != (hi-lo)*512 or selected.size != capture.size
+                or not ts[lo] or any(t is None or not 0 < t-p < .07
+                                     for p,t in zip(ts[lo:hi-1],ts[lo+1:hi]))):
+            return None
+        key = _HybridTurn.identity(self)
+        if self._det_lang(selected[-width*512:], None) != other:
+            return None
+        raw = capture[:head*512]
+        aud = Channel._asr_input(self, raw, end)
+        if not np.array_equal(aud, selected[:raw.size]) and self._det_lang(aud, None) != current:
+            return None
+        if key != _HybridTurn.identity(self) or self.stop_evt.is_set():
+            return None
+        return raw, aud, end
+
+    def _hybrid_edge_read(self, turn, pcm, nb):
+        """Confirm the stable ending on one contiguous ASR read, without moving the split."""
+        cut, context = turn.handoff
+        if not turn.result or pcm.size != cut*512:
+            return None
+        stream, confidence, stable = turn.result
+        if (nb != cut or not 0 < self.rec_blocks < nb or not self.rec_text
+                or not PIN_TEXT_TRUST <= confidence <= 1. or not stable
+                or not stream.startswith(stable) or turn.key != turn.identity(self)
+                or self.resolved != "client" or sess.cust_lang or not self.shared
+                or not Channel._turn_language_matches(self, turn.lang)
+                or getattr(self, "_diar_gap", False) or getattr(self, "_cpu_restored", 0)):
+            return None
+        # Only an ending in a script exclusive to the client is eligible.
+        # An amount, name in another script or ambiguous short reply cannot qualify.
+        last = re.search(r"[^\W\d_]+$", stable.rstrip(" .?!。！？…"))
+        if (not last or not text_script_only(last[0], turn.lang)
+                or text_lang_proof(last[0], sess.staff_lang)
+                or len(_norm_cmp(stable)) <= len(_norm_cmp(self.rec_text))
+                or not _hybrid_preserves(self.rec_text, stable, prefix=True)):
+            return None
+        read = Channel._context_end(
+            self, np.concatenate((pcm, context)), self.rec_text, turn.lang, self.last_prob,
+            whole=True, rescue=False, paired_prefix=True)
+        if (not read or read[1] != turn.lang or not PIN_TEXT_TRUST <= read[2] <= 1.
+                or turn.key != turn.identity(self) or self.stop_evt.is_set()
+                or re.findall(r"\d+", read[0]) != re.findall(r"\d+", stable)
+                or _hybrid_negations(read[0]) != _hybrid_negations(stable)
+                or not _hybrid_preserves(stable, read[0])):
+            return None
+        heard, proof = _norm_cmp(read[0]), _norm_cmp(stable)
+        if heard != proof:
+            # The stream can see farther into the next turn. Return only
+            # words heard by both, exactly as read at the physical edge.
+            line = read[0].rstrip(" .?!。！？…")
+            last = re.search(r"[^\W\d_]+$", line)
+            if (len(heard) < .8 * len(proof) or not last
+                    or not stable.casefold().startswith(line.casefold() + " ")
+                    or not text_script_only(last[0], turn.lang)
+                    or text_lang_proof(last[0], sess.staff_lang)):
+                return None
+        return read
+
+    def _pair_language_break(self, lo, hi, current, detected, candidates, *, opening=None, stalled=None):
         """Split inside an unread multi-second window, not at its stale ASR cursor."""
         if (getattr(sess, "mic_profile", None) != "dual_omni"
                 or not isinstance(getattr(self,"ac",None), PairEngine)
@@ -10412,7 +11592,13 @@ class Channel:
                 or getattr(self,"_aux_owned",False) or hi-lo < 3*SR/512
                 or not asr_on_card() or overloaded()):
             return False
-        if candidates:
+        if stalled is not None:
+            key, cut = stalled
+            if (candidates is not None or opening is not None or not lo < cut < hi
+                    or current == detected or {current, detected} != {sess.staff_lang, sess.cust_lang}
+                    or key != Channel._hybrid_mark(self) or not self._owner_live()):
+                return False
+        elif candidates:
             if current not in candidates or detected not in candidates or detected == current:
                 return False
         elif (detected != sess.staff_lang or getattr(self,"resolved",None) != "client"
@@ -10421,23 +11607,46 @@ class Channel:
         ts = self._buf_t
         if not (0 <= lo < hi <= len(ts)) or not ts[lo] or not ts[hi-1]:
             return False
-        at = self.ac.level_transition(ts[lo],ts[hi-1])
-        if at is None or any(t is None or not 0 < t-p < .07
-                             for p,t in zip(ts[lo:hi-1],ts[lo+1:hi])):
+        if any(t is None or not 0 < t-p < .07 for p,t in zip(ts[lo:hi-1],ts[lo+1:hi])):
             return False
-        cut = min(range(lo,hi), key=lambda i: abs(ts[i]-at)) + 1
+        if stalled is not None:
+            if not self.ac.pause_contrast(ts[lo],ts[cut-1],ts[hi-1]):
+                return False
+        else:
+            at = self.ac.level_transition(ts[lo],ts[hi-1])
+            if at is None:
+                return False
+            cut = min(range(lo,hi), key=lambda i: abs(ts[i]-at)) + 1
         if (cut < self.rec_blocks or (cut-lo)*512 < DET_HEAD_S*SR
-                or (hi-cut)*512 < SR or cut*512 < THIRD_TRUST_S*SR):
+                or (hi-cut)*512 < (THIRD_TRUST_S if opening is not None else 1.)*SR
+                or cut*512 < THIRD_TRUST_S*SR):
             return False
         # Each half must verify itself. Do not attribute the mixture to
         # either participant from levels or the language of the full window.
         width = int(3*SR/512)
         left = _turn_pcm(self.buf,max(lo,cut-width),cut)
         right = _turn_pcm(self.buf,max(cut,hi-width),hi)
-        if (self._det_lang(Channel._asr_input(self, left, cut), candidates) != current
-                or self._det_lang(Channel._asr_input(self, right, hi), candidates) != detected
-                or not self._sentence_break(cut, hard=True)):
+        if stalled is not None and (left.size != (cut-lo)*512 or right.size != (hi-cut)*512):
             return False
+        if (self._det_lang(Channel._asr_input(self, left, cut), candidates) != current
+                or self._det_lang(Channel._asr_input(self, right, hi), candidates) != detected):
+            return False
+        if stalled is not None and (key != Channel._hybrid_mark(self) or not self._owner_live()):
+            return False
+        if opening is not None:
+            if self._hybrid is not opening or not opening.continuous(self):
+                return False
+            # Already buffered context for ASR only. Keep clocks, ownership,
+            # the voice sample and every block of the next turn unchanged.
+            end = cut + math.ceil(min(.32, ASR_CHUNK_OVERLAP_S)*SR/512)
+            if cut < end <= opening.cursor and end*512 <= ASR_CHUNK_S*SR:
+                opening.handoff = cut, _turn_pcm(self.buf, cut, end)
+        try:
+            if not self._sentence_break(cut, hard=True):
+                return False
+        finally:
+            if opening is not None:
+                opening.handoff = None
         self.rec_lang, self._lang_hyp = detected, False
         return True
 
@@ -10536,8 +11745,8 @@ class Channel:
         except Exception:                        # noqa: BLE001
             own_now = None
         cut = self._cut_pause(lo) if lo > 0 else lo
-        # This split reuses live_text verbatim. A later pause would claim
-        # unread blocks for the old turn and omit them from the new one.
+        # Never move a cut from inside the committed prefix past its end.
+        # Usually live_text already covers it. A frozen preview can lag behind.
         cursor = getattr(self, "rec_blocks", 0)
         if 0 < lo <= cursor < cut:
             cut = cursor
@@ -10571,8 +11780,10 @@ class Channel:
                     f"{own_now or 'det'} переприкреплён на {lang}, окна "
                     f"читаются заново")
             return True
-        if not self._sentence_break(cut, text=self.live_text, tail="",
-                                    hard=hard):
+        turn = getattr(self, "_hybrid", None)
+        unread = hard and isinstance(turn, _HybridTurn) and turn.unread_before(self, cut, lang)
+        if not self._sentence_break(cut, text=self.live_text if not unread else None,
+                                    tail="", hard=hard):
             return False
         self.rec_lang = lang
         self._lang_hyp = False
@@ -10761,7 +11972,7 @@ class Channel:
         return sum(owned) * 512 >= 2 * SR
 
     def _context_end(self, audio, text, lang, prob, *, whole=False, rescue=True,
-                     paired_prefix=False):
+                     paired_prefix=False, overlap=None, split_at=0):
         """One bounded GPU pass on the same utterance, sharing the end-repair budget."""
         # Auto locks the client language later, in finish_utt. An established
         # first turn still gets the same single end repair as a manual turn.
@@ -10771,9 +11982,11 @@ class Channel:
                    and getattr(self, "rec_lang", None) == lang and getattr(self, "rec_blocks", 0)
                    and text and text_lang_proof(text, lang)
                    and (rescue or paired_prefix or Channel._dangling_end(text)))
+        verify_tail = (whole and not opening and not paired_prefix
+                       and _hybrid_open_tail(self, text, lang, overlap, audio.size))
         rev = getattr(sess, "lang_rev", None)
         stop = getattr(self, "stop_evt", None)
-        if (not lang or (lang not in (sess.staff_lang, sess.cust_lang) and not opening)
+        if (not lang or (lang not in (sess.staff_lang, sess.cust_lang) and not opening and not verify_tail)
                 or (not whole and (not getattr(self, "shared", False)
                                    or getattr(self, "aux", None) is None))
                 or not getattr(self, "_own", True) or (stop is not None and stop.is_set())
@@ -10794,30 +12007,52 @@ class Channel:
             return None
         before = _norm_cmp(text or "")
         after = _norm_cmp(full)
+        if (whole and isinstance(overlap, _HybridOverlap) and overlap.short is None
+                and before != after and _hybrid_duplicate_at(text, len(overlap.prefix))):
+            if not (after.startswith(_norm_cmp(overlap.prefix))
+                    and after.endswith(_norm_cmp(text[len(overlap.prefix):]))):
+                return None
+            if (not rescue and not opening and not paired_prefix
+                    and PIN_TEXT_TRUST <= float(score or 0) <= 1.
+                    and _hybrid_repeated_join(self, overlap, text, full, lang, audio.size)):
+                return full, lang, score
+            # An inconclusive timestamp match gives no extra permission. Keep
+            # the usual two-anchor comparison below for an otherwise intact read.
+        if verify_tail:
+            if (PIN_TEXT_TRUST <= float(score or 0) <= 1.
+                    and _hybrid_open_tail(self, text, lang, overlap, audio.size)
+                    and _hybrid_tail_agrees(overlap, text, full, audio.size)):
+                return full, lang, score
+            return None
         if opening or paired_prefix:
             # A different negative in the new ending must not mask a lost one.
-            def negatives(line):
-                words = Counter(_RT_NEG_WORD.findall(line.casefold()))
-                words.update({m: line.count(m) for m in _RT_NEG_MARKERS if m in line})
-                return words
             if (not float(score or 0) >= .90 or len(after) <= len(before)
                     or not _hybrid_preserves(text, full)
-                    or negatives(text) - negatives(full)):
+                    or _hybrid_negations(text) - _hybrid_negations(full)):
                 return None
         if whole:
+            # Similar spelling can hide a different count. Compare it first.
+            if not opening and not paired_prefix and before != after:
+                quantity = _hybrid_quantity_match(
+                    self, text, full, lang, float(score or 0), float(prob or 0), rescue, audio.size, split_at)
+                if quantity is not None:
+                    return (full, lang, score) if quantity else None
             # A complete decode can be shorter after removing repeated words.
             aligned = False
             if (len(before) >= 6 and .60 * len(before) <= len(after) <= 2 * len(before)
                     and float(score or 0) >= .90
                     and (not re.search(r"\d", before)
                          or re.findall(r"\d+", before) == re.findall(r"\d+", after))):
-                sm = difflib.SequenceMatcher(None, before, after, autojunk=False)
-                anchors = [m for m in sm.get_matching_blocks() if m.size >= 3]
-                aligned = bool(anchors and sm.ratio() >= .55
+                anchors, ratio = _hybrid_alignment(before, after)
+                aligned = bool(anchors and ratio >= .55
                                and anchors[0].a <= max(5, len(before) // 4)
                                and anchors[0].b <= max(5, len(after) // 4)
                                and len(before) - anchors[-1].a - anchors[-1].size
                                <= min(10, len(after) - anchors[-1].b - anchors[-1].size + 2))
+                if (not aligned and overlap is not None and not rescue and not paired_prefix
+                        and not opening and PIN_TEXT_TRUST <= float(score) <= 1.):
+                    aligned = _hybrid_overlap_end(self, overlap, text, full, lang, audio.size,
+                                                  anchors, ratio)
             if (aligned and len(before) - len(after) >= 8
                     and getattr(sess, "mic_profile", None) == "dual_omni"
                     and getattr(self, "resolved", None) == "staff" and lang == sess.staff_lang
@@ -10929,7 +12164,7 @@ class Channel:
             dlg_log(f"cpu end ({self.utt_id}): {type(exc).__name__}")
             return text
 
-    def _finish_tail(self, tail, window):
+    def _finish_tail(self, tail, window, *, evidence=None):
         ""
         rt = (getattr(self, "rec_text", "") or "").strip()
         try:
@@ -10983,7 +12218,12 @@ class Channel:
                 break
             t0 = time.monotonic()
             try:
-                t2, l2, p2 = self._asr_pin(seg, force)
+                if evidence and not pos:
+                    with capture_asr_tokens(True) as observed:
+                        read = self._asr_pin(seg, force)
+                    t2, l2, p2 = _cpu_hybrid_choice(evidence, read, observed, seg.size) or read
+                else:
+                    t2, l2, p2 = self._asr_pin(seg, force)
             except Exception as exc:                   # noqa: BLE001
                 dlg_log(f"finish tail ({self.utt_id}): распознавание хвоста "
                         f"сорвалось: {type(exc).__name__}: {exc}")
@@ -11862,7 +13102,16 @@ class Channel:
                             f"дала {len(th)} знаков при conf {ph:.2f}, "
                             f"детектор по этому аудио её не поддерживает "
                             f"— читаем как раньше")
-        r = _asr_tr(aud, forced, getattr(self, "cap", None))
+        # The native call is the only step a confirmed probe may replace.
+        # Run pin agreement, script checks and token observation every time.
+        checked = getattr(self, "_cpu_probe", None)
+        replay = None
+        if checked and checked[2] == forced:
+            self._cpu_probe = None
+            if checked[:2] == (_cpu_probe_owner(self), self.utt_id):
+                replay = checked[3]
+        with replay.bind() if replay else nullcontext():
+            r = _asr_tr(aud, forced, getattr(self, "cap", None))
         # Wide retries are for bootstrap only. In auto mode cust_lang is
         # still unset during the entire first turn. A blank in the middle
         # must not overwrite its pin or advance the cursor on background text.
@@ -12237,7 +13486,7 @@ class Channel:
         return float(score)
 
     @staticmethod
-    def _same_cardioid_audio(primary, alternate):
+    def _same_cardioid_audio(primary, alternate, *, dense=False):
         """Corroborate a large SNR advantage despite differing room envelopes.
 
         Bound work independently of turn duration. A common delay must explain
@@ -12247,7 +13496,10 @@ class Channel:
             return False
         if not np.isfinite(alternate).all() or np.max(np.abs(alternate)) >= .995:
             return False
-        count = min(48, 2 * (primary.size // 1024))
+        # At a large SNR difference a sparse grid may sample the room
+        # between syllables. Cover a full CPU chunk before rejecting the
+        # better recording. Keep all level, delay and coherence thresholds.
+        count = min(192 if dense else 48, 2 * (primary.size // 1024))
         idx = np.linspace(0, primary.size // 512 - 1, count, dtype=int)
         a, b = (x.reshape(-1, 512)[idx] for x in (primary, alternate))
         a -= a.mean(1, keepdims=True)
@@ -12291,9 +13543,11 @@ class Channel:
         peak = int(np.argmax(np.abs(corr)))
         return 2 * min(peak, nfft - peak) <= .012 * SR
 
-    def _asr_input(self, pcm, hi, *, speech_detail=False):
+    def _asr_input(self, pcm, hi, *, speech_detail=False, reply=False):
         """One complete source per ASR call. No writes to capture or speaker state."""
         profile = getattr(sess, "mic_profile", None)
+        if reply and (profile != "dual_cardioid" or not cpu_product_mode()):
+            return pcm
         limit = ASR_WHOLE_S if speech_detail and profile == "dual_omni" else LEVEL_WIN_S
         if (not getattr(self, "shared", False) or getattr(self, "aux", None) is None
                 or profile not in AC_DUAL_PROFS
@@ -12322,6 +13576,9 @@ class Channel:
             if not candidate or candidate[2] or candidate[1] < AC_SRC_MIN_FR:
                 return pcm
             gain = candidate[0] - (current[0] if current else 0.)
+            if reply and (not current or current[2] or current[1] < AC_SRC_MIN_FR
+                          or gain < max(8., AC_SRC_GAIN_DB)):
+                return pcm
             # A near tie on quiet, correlated tracks may still hide a large
             # difference in intelligibility. Never use it to move the capture
             # owner or as evidence of the role.
@@ -12340,7 +13597,7 @@ class Channel:
         final_pair = speech_detail and profile == "dual_omni" and pcm.size >= 3*SR
         settling = False
         live = getattr(self, "_live_clock", False)
-        if live:
+        if live or reply:
             if final_pair:
                 # Pre-roll may be unstamped. A hole inside the recorded
                 # part of either capture invalidates a paired read.
@@ -12365,6 +13622,10 @@ class Channel:
         if any(r[2].size != 512 for r in rows):
             return pcm
         other = np.concatenate([r[2] for r in rows])
+        if reply:
+            # This is a new speaker after a confirmed change of position.
+            # A reply need not match the background on the outgoing mic.
+            return other if np.isfinite(other).all() and np.max(np.abs(other)) < .995 else pcm
         lag = Channel._detail_lag(pcm,other) if final_pair else None
         if settling and lag != 0:
             return pcm
@@ -12402,8 +13663,9 @@ class Channel:
             lang = getattr(self, "rec_lang", None)
             keep = (rec > 0 and hi-n <= rec <= hi and lang
                     and getattr(self, "_cardioid_read", None) == (side, rec, lang))
-            if ((keep or candidate[0] - current[0] >= max(8., AC_SRC_GAIN_DB))
-                    and Channel._same_cardioid_audio(pcm, other)):
+            strong = gain >= max(8., AC_SRC_GAIN_DB)
+            if ((keep or strong)
+                    and Channel._same_cardioid_audio(pcm, other, dense=strong and cpu_product_mode())):
                 return other
         return pcm
 
@@ -12488,6 +13750,10 @@ class Channel:
         if self.brk_i is not None:
             if turn is not None and not turn.hold_pause(self):
                 _end_preview(self)
+                if Channel._hybrid_resume_check(self, turn):
+                    # No ownership or split decision here. The capture loop
+                    # still requires speech and an available queue slot.
+                    self.last_partial = 0.
             return
         if turn is None:
             if time.monotonic() < getattr(asr, "preview_cooldown", 0.):
@@ -12509,9 +13775,19 @@ class Channel:
         _end_preview(self)
 
     def _preview_partial(self, turn, aud, show, draft):
+        # Language and source checks can outlast the concurrent GPU job. Don't
+        # discard the stream because its previous snapshot was still too short.
+        queued = turn.pending is not None
+        if queued:
+            if (turn.pause is not None or getattr(self, "brk_i", None) is not None
+                    or not turn.continuous(self) or not turn._take_pending()):
+                return False
         if not turn.result[0]:
-            return turn.pending is not None or turn.seconds < 2.5
+            # Preserve the in-flight allowance even if the worker just completed blank.
+            return queued or turn.seconds < 2.5
         result = turn.candidate(self, aud)
+        if result is _HybridTurn.IN_FLIGHT:
+            return None
         if not result:
             return False
         text, lang, prob = result
@@ -12567,22 +13843,30 @@ class Channel:
                 or (side == "staff" and not _staff_source_ok(disp, lang))):
             return
         self._cpu_caption_role = side
+        if getattr(asr, "cpu_hybrid", False):
+            self._cpu_caption_text = disp
         tag = dict(chan=side, id=self.utt_id, session=self.epoch)
         hub.broadcast(dict(type="listen", **tag, on=True))
         hub.broadcast(dict(type="partial", **tag, text=disp, lang=lang, lang_prob=prob))
 
-    def _cpu_caption(self, side):
+    def _cpu_caption(self, side, *, warm=False):
         """At most one optional short CPU read. No draft MT or second model."""
         if (getattr(self, "_cpu_caption_attempt", False)
                 or self.buf_n >= min(5.5, CM_CHUNK_S) * SR
                 or not Channel._cpu_caption_ready(self)):
             return False
-        self._cpu_caption_attempt = True
+        if warm:
+            self._cpu_warm_checked = True
+        else:
+            self._cpu_caption_attempt = True
         # On a one/two-worker ASR the prefix alone can cost its full audio
         # duration. Reuse real opening checks and normal chunks there.
         if 0 < getattr(asr, "threads", 0) < 3:
             return False
         now = time.monotonic()
+        pressure = getattr(asr, "cpu_pressure", None)
+        if getattr(asr, "cpu_hybrid", False) and pressure is not None and pressure.busy(now):
+            return False
         # The general 25 s overload flag also covers one blocking full
         # decode in an 800 ms window. After catching up, only recent lag
         # or an actual backlog should suppress this cheap UI read.
@@ -12592,6 +13876,10 @@ class Channel:
                 or now < getattr(self, "_cpu_caption_after", 0.)
                 or self._part_itv >= CPU_PARTIAL_MAX or now - self._tref > .3
                 or (sess.dialog_state == "wait_client" and self._pair_side_witness()[0] == "staff")):
+            if (getattr(asr, "cpu_hybrid", False) and sess.dialog_state == "open"
+                    and now >= getattr(self, "_cpu_caption_after", 0.)
+                    and (lag or mt_busy.is_set() or not mtq.empty())):
+                self._cpu_deferred_side = side
             return False
         # Include 128 ms of pre-roll. One short prefix even if a side
         # became reliable later. Leave the entire utterance for the final.
@@ -12616,6 +13904,23 @@ class Channel:
                 gain = min(4., 10 ** ((-26. - db) / 20.), .96 / peak)
                 if gain > 1.:
                     aud = aud * gain
+            # A direct, unmodified prefix can start a stream instead of
+            # spending a second CPU pass on this UI-only caption. The normal
+            # read still owns every sample, role decision and language pin.
+            if (getattr(asr, "cpu_hybrid", False) and aud is pcm
+                    and not (pressure is not None and pressure.limit)
+                    and getattr(asr, "threads", 0) >= 5
+                    and getattr(asr, "cpu_opening_stream", True)
+                    and not getattr(self, "_cpu_stream_attempt", False)
+                    and now >= getattr(asr, "cpu_preview_after", 0.)
+                    and self.buf_n <= 3.84 * SR):
+                self._cpu_stream_attempt = self._cpu_caption_attempt = True
+                self._cpu_stream = CpuStream(asr, _HybridTurn.identity(self), pin, side, 0, "")
+                self._cpu_stream.warming = warm
+                self._cpu_caption_after = now + 5.
+                return True
+            if warm:
+                return False
             text, lang, prob = self._asr_pin(aud, pin)
         except Exception as exc:
             # A preview failure must not reach _step's whole-turn drop.
@@ -12627,6 +13932,8 @@ class Channel:
         elapsed = end - now
         backoff = CM_OVERLOAD_COOL if elapsed > .8 else 0.
         self._cpu_caption_after = end + max(9 * elapsed, backoff)
+        if backoff and getattr(asr, "cpu_hybrid", False):
+            asr.cpu_preview_after = end + backoff
         Channel._cpu_publish_caption(self, key, side, text, lang, prob)
         return True
 
@@ -12714,16 +14021,22 @@ class Channel:
             # Do not let decode speed decide where the first language pin
             # lands. Until both positions are known, the next CPU chunk needs
             # one paired window of lookahead for an interrupted reply.
-            pair_opening = (sess.mic_profile == "dual_omni" and sess.lang_mode == "manual"
-                            and getattr(self, "aux", None) is not None
-                            and isinstance(getattr(self, "ac", None), PairEngine)
-                            and not getattr(self, "_aux_owned", False)
-                            and len(self.ac._centers()) < 2)
-            if (pair_opening and self.rec_blocks and self.rec_text and self._own
+            pair = (sess.mic_profile == "dual_omni" and sess.lang_mode == "manual"
+                    and getattr(self, "aux", None) is not None
+                    and isinstance(getattr(self, "ac", None), PairEngine)
+                    and not getattr(self, "_aux_owned", False))
+            pair_opening = pair and len(self.ac._centers()) < 2
+            if (pair and self.rec_blocks and self.rec_text and self._own
                     and self.rec_lang in (sess.staff_lang, sess.cust_lang)
-                    and not self._skip_spans and self.buf_n < MAX_TURN * SR
-                    and (len(self.buf)-self.rec_blocks)*512 < (ASR_CHUNK_S+self.ac.win_s)*SR):
-                return
+                    and not self._skip_spans and self.buf_n < MAX_TURN * SR):
+                # Count new speech from the last committed cursor. Otherwise
+                # fast CPUs repeatedly read 1–2 s fragments of the same turn.
+                # Keep the validated handoff and every final on their own clock.
+                target = (ASR_CHUNK_S + self.ac.win_s if pair_opening
+                          else min(ASR_CHUNK_S, CM_CHUNK_S))
+                if ((len(self.buf)-self.rec_blocks)*512 < target*SR
+                        and (pair_opening or not getattr(self, "_cpu_return", None))):
+                    return
             if (self.rec_lang and self.rec_lang == sess.staff_lang
                     and self.rec_blocks and len(self.buf)-self.rec_blocks >= int(ASR_CHUNK_S*SR/512)
                     and getattr(self, "_cpu_recovery_at", None) != self.rec_blocks):
@@ -12783,12 +14096,16 @@ class Channel:
 
         det36 = None
         detected_window = None
+        recovery_head = None
         if live and getattr(self, "shared", False) and hi > lo and not self.vis_dead:
             est0 = getattr(self, "rec_lang", None)
             cs0 = (hi - lo) * 512 / SR
             if est0 and cs0 >= THIRD_TRUST_S:
                 cands = self._shared_cands() or None
                 detected_window = det36 = self._det_lang(aud, cands)
+                if (turn is not None and det36 == est0 and not cands and aud is capture_aud
+                        and Channel._hybrid_opening_break(self, turn, lo, hi)):
+                    return
                 if (det36 != est0 and aud is capture_aud
                         and getattr(sess, "mic_profile", None) == "dual_cardioid"):
                     prior = Channel._cardioid_continuation(self, lo, hi, est0, cands)
@@ -12818,6 +14135,12 @@ class Channel:
                     if self._det_lang(head, cands) == est0:
                         if Channel._cardioid_handoff(self, search_lo, hi, est0, det36, cands):
                             return
+                        if turn is None and not cands:
+                            recovery_head = Channel._hybrid_recovery_head(
+                                self, lo, hi, capture_aud, aud, est0, det36)
+                            if recovery_head:
+                                capture_aud, aud, hi = recovery_head
+                                detected_window = est0
                         dlg_log(f"shared lang ({self.utt_id}): начало куска "
                                 f"({hn / SR:.1f} с) говорит в {est0} — "
                                 f"переворот по середине куска ({cs0:.1f} с) "
@@ -12839,24 +14162,59 @@ class Channel:
                         return
 
                     self._empty_adopt(det36, cs0)
+        replacement = peer_started = None
         if turn is not None:
             if (live and aud is capture_aud and self.vis and not self.vis_dead
-                    and turn.key == turn.identity(self)
-                    and self._preview_partial(turn, aud, stream, draft_stream)):
-                self.last_partial = time.monotonic()
-                return
+                    and turn.key == turn.identity(self)):
+                status = self._preview_partial(turn, aud, stream, draft_stream)
+                if status is None:
+                    return  # try the completed job on the next eligible block
+                if status:
+                    self.last_partial = time.monotonic()
+                    return
             _end_preview(self)
-            return self.do_partial(now)
+            if live and not cpu and aud is not capture_aud:
+                peer_started = time.monotonic()
+                peer_read = Channel._hybrid_staff_read(self, turn, lo, hi, aud, detected_window)
+                if peer_read:
+                    capture_aud, aud, replacement = peer_read
+                    lo, hi = 0, aud.size // 512
+            if not replacement:
+                return self.do_partial(now)
         if (cpu and cpu_product_mode() and self.shared and getattr(self, "rec_lang", None)
                 and sess.mic_profile == "dual_omni" and getattr(self, "aux", None) is not None
                 and Channel._manual_middle(self, lo, hi, aud)):
             return
         self._aud_blocks = hi
-        t0 = time.monotonic()
+        t0 = peer_started or time.monotonic()
+        other_pin = early_end = late_onset = None
         try:
-            forced = self._forced_lang()
-            other_pin = Channel._cpu_retry_lang(self, forced, aud.size) if cpu and not lo else None
-            text, lang, prob = self._asr_pin(aud, other_pin or forced)
+            if replacement:
+                text, lang, prob = replacement
+            else:
+                forced = self._forced_lang()
+                other_pin = Channel._cpu_retry_lang(self, forced, aud.size) if cpu and not lo else None
+                evidence = _cpu_evidence(self, aud, lo) if cpu else None
+                owner = (_cpu_probe_owner(self) if cpu and aud is capture_aud and lo < hi
+                         and (sess.mic_profile == "dual_omni"
+                              or (sess.mic_profile == "dual_cardioid" and lo > 0 and live
+                                  and self.rec_blocks and hi == len(self.buf))) else None)
+                if evidence or owner:
+                    with capture_asr_tokens(True) as observed:
+                        read = self._asr_pin(aud, other_pin or forced)
+                    edit = _cpu_hybrid_choice(evidence, read, observed, aud.size) if evidence else None
+                    text, lang, prob = edit or read
+                    if owner and not edit and text and PIN_TEXT_TRUST <= (prob or 0.) <= 1.:
+                        if sess.mic_profile == "dual_omni":
+                            edge = spoken_end(observed, lo, hi)
+                            if edge is not None:
+                                early_end = (owner, self.utt_id, hi, lang, edge)
+                        elif lang == self.rec_lang:
+                            span = spoken_span(observed, lo, hi)
+                            if span and span[0] > self.rec_blocks:
+                                late_onset = (owner, self.utt_id, span[0])
+                else:
+                    text, lang, prob = self._asr_pin(aud, other_pin or forced)
         finally:
 
             self.last_partial = time.monotonic()
@@ -12931,6 +14289,12 @@ class Channel:
             if live and hi > lo:
                 self._chunk_stuck(lo, hi)
             return
+        # The old pin can catch a background voice even while the other
+        # party is speaking. Require a sustained physical handoff before
+        # the first old-language word, plus a verified reply on its own PCM.
+        if (late_onset and not quiet_capture and late_onset[:2] == (_cpu_probe_owner(self), self.utt_id)
+                and Channel._cpu_cardioid_boundary(self, lo, hi, onset=late_onset[2])):
+            return
         if live and not (text or "").strip() and hi > lo:
 
             _ec, rejected_lang, _ = asr_empty_reason()
@@ -12971,6 +14335,20 @@ class Channel:
             # verdict once. It cannot confirm identity or reset any voice gate.
             aux = getattr(self, "aux", None)
             same_language = bool(est and det36 == est and _ec == "no_speech")
+            if (not cpu and same_language and detected_window and detected_window != est
+                    and Channel._hybrid_pause_break(self, lo, hi, est, detected_window)):
+                return
+            if (not cpu and getattr(self, "live_probe", False) and _ec == "no_speech"
+                    and sess.mic_profile == "dual_omni" and self.shared and self.rec_text
+                    and sess.cust_lang and est and est in (sess.staff_lang, sess.cust_lang)
+                    and not getattr(self, "_hybrid", None) and hi == len(self.buf)
+                    and (hi-lo)*512 >= DET_HEAD_S*SR and getattr(asr, "hybrid_enabled", False)
+                    and self._quiet >= SENT_SPLIT_PAUSE_S > 0 and self.rec_blocks < hi):
+                self._hybrid_silent_edge = (Channel._hybrid_mark(self), lo, hi)
+            if (cpu and _ec == "no_speech" and sess.mic_profile == "dual_cardioid"
+                    and self.rec_text and self.rec_blocks
+                    and Channel._cpu_cardioid_boundary(self, lo, hi)):
+                return
             defer_blank = False
             if (same_language and detected_window == est
                     and aux is None and sess.mic_profile == "single"
@@ -12989,6 +14367,8 @@ class Channel:
                                       f"{est}, текст пузыря уже есть "
                                       f"(cause={_ec or 'none'})")
             self._chunk_stuck(lo, hi)
+            if not cpu and getattr(self, "_hybrid_mixed", None) is not None:
+                Channel._hybrid_blank(self, lo, hi, _ec)
             return
         if other_script and chunk_s >= THIRD_TRUST_S:
 
@@ -13006,7 +14386,7 @@ class Channel:
         disp = text
         if text:
             if live:
-                rt = getattr(self, "rec_text", "")
+                rt = "" if replacement else getattr(self, "rec_text", "")
                 merged = _merge_chunk(rt, text) if text.strip() else rt
 
                 _sp = getattr(self, "split_prev", None)
@@ -13019,14 +14399,34 @@ class Channel:
                 town, tforeign = phrase_script_votes(merged, plang)
                 if town >= _MIN_FOREIGN and town > tforeign:
                     merged = strip_bubble_foreign(merged, lang_use or est, plang)
+                # Keep the last real overlap, without retaining another transcript.
+                self._hybrid_join = None
+                if (rt and not cpu and getattr(asr, "hybrid_enabled", False)
+                        and sess.mic_profile == "dual_omni" and merged.startswith(rt)
+                        and lo < self.rec_blocks < hi and self.rec_blocks-lo >= 10):
+                    self._hybrid_join = (self.utt_id, hi, len(rt), lo, self.rec_blocks)
                 self.rec_text = merged
                 self.rec_blocks = hi
+                if cpu:
+                    self._cpu_spoken_end = early_end
+                if recovery_head and merged and text.strip() and lang == est:
+                    # The other language is already buffered. Recheck at the
+                    # next eligible block, still respecting VAD and queue load.
+                    self.last_partial = 0.
                 if lang and (lang_ok or not est):
                     if not est:
                         self._lang_hyp = bool(getattr(self, "_lang_hyp_src", False))
                     elif detected_window == lang:
                         self._lang_hyp = False
                     self.rec_lang = lang
+                if (not cpu and est and lang == est == det36 and detected_window
+                        and detected_window != est and sess.cust_lang
+                        and {est, detected_window} == {sess.staff_lang, sess.cust_lang}
+                        and sess.mic_profile == "dual_omni" and self.shared
+                        and getattr(self, "_preview_tried", None) == self.utt_id
+                        and (getattr(asr, "_preview_session", None) is not None
+                             or getattr(asr, "preview_shared", False))):
+                    self._hybrid_mixed = Channel._hybrid_mark(self)
                 # A preview, a detector pass or an empty decode cannot pin a mic.
                 self._cardioid_read = (
                     (self._turn_blk_src, hi, lang)
@@ -13529,6 +14929,20 @@ class Channel:
             return Channel._read_manual_suffix(self, self.rec_blocks, langs, idx)
         span = self.ac.paired_handoff(ts[start], ts[-1], previous)
         if span is None:
+            # A high-confidence result can cover only the first speaker.
+            # A timed gap is a reason to inspect both mics, never a role vote.
+            stamp = getattr(self, "_cpu_spoken_end", None)
+            if (stamp and stamp[:4] == (_cpu_probe_owner(self), self.utt_id, self.rec_blocks, self.rec_lang)
+                    and self.resolved == previous and not text_lang_proof(self.rec_text, langs[1-idx])
+                    and getattr(self, "_cpu_recovery_at", None) != self.rec_blocks):
+                cut = calibrated_pause(self.ac, previous, ts, self.buf, start, stamp[4], self._turn_blk_src)
+                if (cut and cut <= self.rec_blocks and cut*512 >= THIRD_TRUST_S*SR
+                        and 2.*SR <= (len(ts)-cut)*512 <= ASR_CHUNK_S*SR):
+                    reply = Channel._read_manual_suffix(self, cut, langs, idx)
+                    if (reply and not text_lang_proof(reply[1], self.rec_lang)
+                            and stamp[0] == _cpu_probe_owner(self) and stamp[1] == self.utt_id):
+                        return reply
+                    return None
             # One known client position. Do not decode a long customer's
             # return using the staff pin just because the voices overlapped.
             cut = self.rec_blocks
@@ -13739,7 +15153,8 @@ class Channel:
                 asr_tail = whole_pcm[-tail.size:]
             else:
                 asr_tail = Channel._asr_input(self, tail, nb)
-        hybrid_result = None
+        cpu_evidence = _cpu_evidence(self, asr_tail, cut)
+        hybrid_result = live_tokens = None
         turn = getattr(self, "_hybrid", None)
         paired_read = (whole_pcm is not None and whole_pcm is not original_pcm
                        and sess.mic_profile == "dual_omni"
@@ -13748,12 +15163,16 @@ class Channel:
             try:
                 # A full replay can compete with a clearer aligned reread.
                 # Check each language pin on the audio that produced its text.
-                if (text is None and ((paired_read and turn.lo == 0)
-                        or asr_tail is tail or np.array_equal(asr_tail, tail))
-                        and turn.advance(self, final=True)):
-                    hybrid_result = turn.candidate(
-                        self, original_pcm if turn.lo == 0 and original_pcm is not None else tail,
-                        final=True)
+                same_pcm = (whole_pcm is not None and whole_pcm is original_pcm and not turn.lo
+                            and not getattr(self, "_cpu_restored", 0)
+                            and hasattr(_audio_rs, "hybrid_gap"))
+                with capture_asr_tokens(same_pcm) as live_tokens:
+                    if (text is None and ((paired_read and turn.lo == 0)
+                            or asr_tail is tail or np.array_equal(asr_tail, tail))
+                            and turn.advance(self, final=True)):
+                        hybrid_result = turn.candidate(
+                            self, original_pcm if turn.lo == 0 and original_pcm is not None else tail,
+                            final=True)
                 dlg_log(f"hybrid final ({self.utt_id}): accepted={bool(hybrid_result)} "
                         f"audio={turn.seconds:.2f}s work={turn.cost:.2f}s")
             except Exception as exc:
@@ -13863,8 +15282,13 @@ class Channel:
             # A short isolated tail on a noisy microphone pair can
             # produce a spurious number. Check one continuous read against
             # the accepted prefix first. A mismatch still gets the normal tail.
-            prefix_read = None
+            prefix_read = tail_tokens = None
+            split_at = 0
             if (not hybrid_result and tail_real and not skipped_audio
+                    and whole_pcm is not None and whole_pcm is original_pcm
+                    and sess.mic_profile == "dual_omni" and getattr(turn, "handoff", None)):
+                prefix_read = Channel._hybrid_edge_read(self, turn, whole_pcm, nb)
+            elif (not hybrid_result and tail_real and not skipped_audio
                     and whole_pcm is not None and whole_pcm is not original_pcm
                     and sess.mic_profile == "dual_cardioid" and recb * 2 >= nb
                     and self.rec_text and Channel._turn_language_matches(self, self.rec_lang)
@@ -13888,7 +15312,18 @@ class Channel:
             else:
 
                 rt_before = (getattr(self, "rec_text", "") or "").strip()
-                text, lang, prob = self._finish_tail(asr_tail, audio)
+                watch_tail = (paired_read and tail_real and rt_before and asr_tail.size == (nb-cut)*512
+                              and _hybrid_overlap_ready(self, nb, cut, recb))
+                verify_first = (not sess.cust_lang and rt_before and whole_pcm is not None
+                                and not skipped_audio and asr_tail.size == (nb-cut)*512
+                                and _hybrid_same_turn(self, whole_pcm.size))
+                with capture_asr_tokens(watch_tail or verify_first) as tail_tokens:
+                    if cpu_evidence:
+                        text, lang, prob = self._finish_tail(asr_tail, audio, evidence=cpu_evidence)
+                    else:
+                        text, lang, prob = self._finish_tail(asr_tail, audio)
+                if rt_before and text and text.startswith(rt_before) and len(text) > len(rt_before):
+                    split_at = len(rt_before)
                 tail_unread = bool(
                     (tail_real or skipped_end)
                     and len((text or "").strip()) <= len(rt_before))
@@ -13909,9 +15344,23 @@ class Channel:
                     and getattr(self, "q", None) is not None and self.q.qsize() > PARTIAL_MAX_Q):
                 whole = False
             if (whole or rescue) and not prefix_read:
-                recovered = Channel._context_end(
-                    self, whole_pcm if whole else audio, text, lang, prob,
-                    whole=whole, rescue=rescue)
+                compare = bool(whole and not rescue and hybrid_result and live_tokens)
+                check_overlap = bool(tail_tokens and whole and (not rescue or not sess.cust_lang))
+                joined = getattr(self, "_hybrid_join", None)
+                check_join = (joined and whole and not rescue and not hybrid_result
+                              and joined[:2] == (self.utt_id, recb) and self.rec_text == text
+                              and _hybrid_same_turn(self, whole_pcm.size)
+                              and _hybrid_duplicate_at(text, joined[2]))
+                with capture_asr_tokens(compare or check_overlap or check_join) as full_tokens:
+                    overlap = (_HybridOverlap(rt_before, (nb-cut)*32, (recb-cut)*32,
+                                              tail_tokens, full_tokens) if check_overlap else None)
+                    if check_join and not overlap:
+                        _, _, pos, start, cursor = joined
+                        overlap = _HybridOverlap(text[:pos], (nb-start)*32, (cursor-start)*32,
+                                                 None, full_tokens)
+                    recovered = Channel._context_end(
+                        self, whole_pcm if whole else audio, text, lang, prob,
+                        whole=whole, rescue=rescue, overlap=overlap, split_at=split_at)
                 if (recovered and whole and getattr(self, "_cpu_restored", 0)
                         and whole_pcm.size < nb*512):
                     # The carried fragment was absent from this second read.
@@ -13929,10 +15378,26 @@ class Channel:
                         and _hybrid_word_conflict(hybrid_result, recovered, turn.base)):
                     dlg_log(f"hybrid final ({self.utt_id}): kept stream after word conflict")
                     recovered = None
+                if recovered and compare and full_tokens:
+                    repair = _hybrid_gap(hybrid_result, recovered, live_tokens, full_tokens,
+                                         whole_pcm.size, self)
+                    if repair:
+                        dlg_log(f"hybrid final ({self.utt_id}): restored time-aligned omission")
+                        recovered = None if repair == hybrid_result else repair
                 if recovered:
                     text, lang, prob = recovered
                     self._skip_spans = []
                     tail_unread = False
+                elif (whole and not rescue and not hybrid_result and not skipped_audio and live_tokens
+                        and whole_pcm is original_pcm and getattr(turn, 'fact_conflict', False)
+                        and not turn.handoff and turn.lang == lang):
+                    try:
+                        checked = _hybrid_confirm_edge(self, turn, live_tokens, whole_pcm, text)
+                        if checked:
+                            text = checked
+                            dlg_log(f"hybrid final ({self.utt_id}): confirmed measurement at cut")
+                    except Exception as exc:
+                        dlg_log(f"hybrid edge fallback: {type(exc).__name__}")
         else:
 
             lang = norm_lang(lang or getattr(self, "rec_lang", None)
@@ -13983,6 +15448,7 @@ class Channel:
                                 if tail_unread and hi >= recb]
         if getattr(self, "_skip_spans", None):
             text = self._reread_spans(text or "", skipped_audio)
+        self._cpu_probe = None
         if self.diar is not None:
 
             role = self.resolved or self._resolve_role(lang)
@@ -14976,6 +16442,87 @@ class Channel:
             return False, ev + ["sample-pending"]
         return strong, ev
 
+    def _clock_staff_voice(self, prior, uid, snap, info, det, prob, text, e):
+        """Verify repeated, independent answers when clock scatter alone vetoed learning.
+
+        Called under sess.lock after the ordinary identity and translation checks.
+        Pending vectors cannot route, bind, advance the meter or reject speech.
+        """
+        v = sess.voice["staff"]
+        p = self._pend_voice
+        if (not snap or snap.get("pair_clock") != "unsync" or not snap.get("clock_voice")
+                or not sess.active or sess.staff_confirmed or v["emb"] is not None or v["acc"]
+                or sess.mic_profile != "dual_omni" or cpu_product_mode()
+                or not self._staff_learn_ok() or sess.dialog_state != "open"
+                or self.epoch != sess.epoch or not sess.cust_lang or sess.cust_lang == sess.staff_lang
+                or det != sess.staff_lang or not (prob and prob >= max(.90, LANG_GATE))
+                or not text_speaks(text, sess.staff_lang, sess.cust_lang)
+                or not p or not p.get("allow") or p.get("role") != "staff"
+                or p.get("utt") != uid or uid != self.utt_id or str(uid) in sess.dropped
+                or e is None or p.get("e") is not e or p.get("lang") != det
+                or not info or not info.get("ok") or info.get("src") != "spans"
+                or info.get("reason") != "clean" or self.sent_chain
+                or self.quiet_rescued or getattr(self, "loud_rescued", False)
+                or getattr(self, "_aux_iv", None) or getattr(self, "_aux_owned", False)
+                or snap["turn"] != self.turn or snap["side"] != "staff"
+                or any(snap.get(k) for k in ("veto", "hint", "disputed", "mixed_voice",
+                    "shift_only", "reply_only", "inpspk_stale", "provisional_mismatch"))):
+            return None
+        proof = snap["clock_voice"]
+        mic = info.get("vp_input")
+        t0, t1 = snap["t0"], snap["t1"]
+        secs = min(info.get("secs", 0.), p["dur"], t1 - t0)
+        if mic not in proof.inputs or not secs >= SPEAKER_MIN_UTT:
+            return None
+        key = (sess.epoch, sess.lang_rev, sess.staff_lang, sess.cust_lang,
+               proof.near, mic, proof.generation, self._gap_n)
+        sample = _ClockSample(uid, self.turn, t0, t1, key, proof, secs, e.copy())
+        if prior and (key != prior[-1].key or t1 - prior[0].start > AUX_WIN_S
+                      or self.turn <= prior[-1].turn or t0 <= prior[-1].end
+                      or any(z.uid == uid or str(z.uid) in sess.dropped for z in prior)):
+            prior = ()
+        # Do not bootstrap from a nearby second speaker or a different position.
+        if any(not float(e @ z.vector) >= max(VOICE_ENROLL_SELF, SPEAKER_THR)
+               or abs(z.proof.delta - proof.delta) > 2 * self.ac.rel_db for z in prior):
+            dlg_log("voice: clock sequence interrupted by voice or position change")
+            return None
+        samples = prior + (sample,)
+        client = sess.voice["client"]
+        refs = list(client["cent"])
+        if client["emb"] is not None:
+            refs.append(client["emb"])
+        if any(not float(z.vector @ c) < SPEAKER_THR for c in refs for z in samples):
+            return None
+        total = sum(z.secs for z in samples)
+        if not prior or total < SPEAKER_ENROLL_S:
+            v["clock_pending"] = samples
+            dlg_log(f"voice: clock verification pending ({len(samples)} answers)")
+            return None
+        merged = np.sum([z.vector * min(z.secs, 4.) for z in samples], axis=0)
+        norm = float(np.linalg.norm(merged))
+        if not np.isfinite(norm) or norm < 1e-9:
+            return None
+        merged /= norm
+        if any(float(merged @ c) >= SPEAKER_THR for c in refs):
+            return None
+        dlg_log(f"voice: clock verification passed ({len(samples)} answers)")
+        ref = proof._replace(delta=min(z.proof.delta for z in samples),
+                             near_db=min(z.proof.near_db for z in samples))
+        return dict(p, e=merged, dur=total, vp_input=mic, clock_ref=ref)
+
+    def _clock_background(self, snap, info, e):
+        """With a jitter-verified lock, recheck only borderline, unlocated voices."""
+        v = sess.voice["staff"]
+        ref = v.get("clock_ref")
+        if (ref is None or v["emb"] is None or e is None or not info
+                or snap.get("pair_clock") != "unsync" or snap.get("side")
+                or snap.get("pair_side") or snap.get("turn") != self.turn
+                or info.get("vp_input") != v.get("vp_input") or not v.get("vp_input")
+                or not info.get("ok") or info.get("secs", 0.) < CONFIRM_MIN_S
+                or float(e @ v["emb"]) >= min(VOICE_ENROLL_SELF, SPEAKER_THR + VIS_REJECT_MARGIN)):
+            return False
+        return self.ac.clock_background(snap["t0"], snap["t1"], ref)
+
     def _staff_translate_gate(self, sp_info, lang, prob, e, snap=None):
         ""
         ev = []
@@ -15761,7 +17308,9 @@ class Channel:
                 self._pend_voice = self._bind_cand = None
             if CUR_POST:
                 text = post_fix(text, sess.currency)
+            clock_lesson = None
             if role == "staff":
+                clock_prior = sess.voice["staff"].pop("clock_pending", ())
                 # Check *before* provisional registration, auxiliary extension,
                 # echo history, continuation, training and translation.
                 text = sess.spell_terms(text, sess.staff_lang)
@@ -15794,6 +17343,7 @@ class Channel:
                 self._pend_voice = self._bind_cand = None
             if (remote or (conflict and far)
                     or (role == "staff" and Channel._distant_cardioid(self, sn))
+                    or (role == "staff" and Channel._clock_background(self, sn, sp_info, e))
                     or (role == "staff" and Channel._check_provisional_voice(self, sn, sp_info, e))
                     or Channel._replayed_tail(self, role, lang, text)
                     or Channel._aux_repeat(self, role, lang)
@@ -15850,6 +17400,11 @@ class Channel:
                             and sess.voice["staff"]["emb"] is None)
                     usable, uev = self._staff_translate_gate(
                         sp_info, lang, prob, e, snap=_sn)
+                    if (usable and "pair-clock" in ev and "sustained" in ev
+                            and not mixed and not conflict):
+                        clock_lesson = self._clock_staff_voice(
+                            clock_prior, entry_id, _sn, sp_info, det, prob, text, e)
+                if not strong and clock_lesson is None:
                     ent = self._prov_register(entry_id, text, role, lang,
                                               prob, ev + uev)
 
@@ -15984,10 +17539,16 @@ class Channel:
 
             if mixed:
                 self._pend_voice = self._bind_cand = None
+            elif clock_lesson is not None:
+                # Only the verified voice may be learned from the jittery pair.
+                self._pend_voice = clock_lesson
+                self._bind_cand = None
             elif (role == "staff" and self._pend_voice and e is not None
                   and self._pend_voice.get("e") is e and sp_info):
                 self._pend_voice["vp_input"] = sp_info.get("vp_input")
             self._apply_pend_voice(role)
+            if clock_lesson is not None and sess.voice["staff"]["emb"] is not None:
+                sess.voice["staff"]["clock_ref"] = clock_lesson["clock_ref"]
             self._bind_commit()
             voice_gate.confirm(role)
             if role == "staff":
@@ -15998,14 +17559,14 @@ class Channel:
 
                 self._tw_ref_add()
             ac = getattr(self, "ac", None)
-            if ac is not None and not getattr(self, "quiet_rescued", False):
+            if ac is not None and clock_lesson is None and not getattr(self, "quiet_rescued", False):
 
                 self._soft_pair_teach(role, lang, prob, sp_info)
-            if self.stereo is not None and not self.quiet_rescued:
+            if self.stereo is not None and clock_lesson is None and not self.quiet_rescued:
 
                 self.stereo.learn(role)
 
-            if (STAFF_LOUD and self.shared and role == "staff"
+            if (STAFF_LOUD and self.shared and role == "staff" and clock_lesson is None
                     and db is not None):
                 _thr, _margin, _why = _loud_gate_state(sess.mic_class_eff)
                 with _LVL_LOCK:
@@ -18281,6 +19842,10 @@ def _close_bubble(uid, chan) -> None:
                         for ch in sess.channels.values()))
         if not known or key in sess.dropped:
             return
+        # Forget unverified evidence only. Accepted enrollment belongs to the session.
+        v = sess.voice["staff"]
+        if any(same(z.uid) for z in v.get("clock_pending", ())):
+            v.pop("clock_pending")
         dead = [e for e in sess.entries if same(e.get("id"))]
         sess.prov_refs = deque((ref for ref in sess.prov_refs if not same(ref[0])),
                                maxlen=PROV_REF_MAX)
@@ -20424,8 +21989,7 @@ def do_start(msg: dict):
 
         # hand off ownership when registration completes»)
         sess.merge_turns = msg.get("merge_turns") is not False
-        _prepare_hybrid(asr, getattr(sess, "mic_profile", None),
-                        enabled=msg.get("asr_streaming") is not False)
+        _configure_hybrid(asr, getattr(sess, "mic_profile", None), msg)
         sess.channels["shared"] = Channel("shared", sess.mics["staff"],
                                           aux_device=aux)
     except Exception as e:

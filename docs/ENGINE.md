@@ -19,18 +19,31 @@ The Windows [launcher](../brand/launcher/launcher.cpp) starts the local componen
 
 ## Why hybrid speech recognition?
 
-ASR means *automatic speech recognition*. Imagine a customer saying “I need to pick it up by … **Friday**.” The first few words can be displayed immediately, but translating them as a complete thought would lose the date. Waiting for silence on every turn makes the screen feel unresponsive. Local STAFF keeps the provisional words separate from the final decision.
+ASR means *automatic speech recognition*. Imagine a visitor asking, “Can I pick it up on … **Friday afternoon**?” The streaming recognizer can show the first words during the pause. The ordinary recognizer can listen to a longer stretch of the same audio. Local STAFF compares their readings before sending the final text for translation.
 
 ### Two ways to read the same speech
 
-1. The ordinary recognizer reads buffered speech. It retains the audio position used to recover missed words and finish the turn.
-2. When **Refine text as people speak** is enabled and the hardware and microphone profile are eligible, a streaming session receives new audio in small batches. It can replay the opening or continue after an already recognized prefix. A full replay must match the opening so that the same words don't appear twice.
-3. The coordinator checks that the stream still belongs to this turn. A change in the audio prefix, speaker route or language can invalidate its draft. A slow stream is allowed to fall behind and be abandoned instead of building an unbounded queue.
-4. At the end of the turn, the server can compare a streaming candidate with a fresh read of the buffered audio. Checks look for lost details such as a number, a relative date or a negation. The regular recognizer can finish the turn even if streaming fails.
+Both paths use the **same Nemotron ASR model**. Each follows the current speaker. The two microphones help determine where speech came from.
 
-The default hybrid path applies to **two standard microphones with ASR on CUDA or Vulkan**. When there is room, a second instance of the same ASR model supplies the draft. On eligible devices with less headroom, the app can share one session between ordinary reads and streaming. If the streaming check fails it keeps ordinary recognition. Two ASR sessions do not correspond to two people.
+| Path | What it contributes |
+| --- | --- |
+| Ordinary recognition | Reads buffered audio in chunks. Tracks how far it has read so it can revisit an uncertain boundary or finish a sentence. |
+| Streaming recognition | Processes small batches as they arrive. Provides a draft, a stable portion of the text and timing information that can help recover a missed word. |
 
-For the implementation, look for `_prepare_hybrid`, `_HybridTurn`, `_feed_preview`, `_hybrid_preserves` and `_hybrid_word_conflict` in [server.py](../app/server.py). See `prepare_preview`, `prepare_shared_preview` and `preview` in [asr_nemotron.py](../app/asr_nemotron.py).
+To use hybrid ASR, select **Performance**, **two ordinary microphones**, GPU speech recognition (CUDA or Vulkan) and **Refine text as people speak**. With enough GPU memory, a second session can stream in parallel. On eligible devices with less free memory, the two paths can take turns using one session. A slow or unavailable stream can be dropped while ordinary recognition continues.
+
+**Standard mode** uses one CPU recognizer. It can display early text from that recognizer without running a second decoding session.
+
+### What happens when the readings disagree?
+
+1. **Verify the turn.** The server checks the conversation, language, microphone source and audio already processed. A late draft loses its place if the input has changed.
+2. **Compare the words and their timing.** The [Rust extension](#what-runs-in-rust) finds matching text and checks where the recognizer heard the words. If “pick it up” appears in two overlapping chunks, the timing helps distinguish a duplicate from someone deliberately repeating the phrase.
+3. **Check the meaning.** The server looks for changed quantities, dates and negatives. A high text similarity score alone cannot resolve “seventeen guests” versus “18 guests.” Where the number parser can verify equivalent forms, such as “十七” and “17,” the surrounding words and speaker evidence still have to agree.
+4. **Finish the sentence.** For a short or uncertain fragment, the server can recheck the buffered audio within a limited processing budget. An opening such as “予約は Sakura Hotel…” can wait for more Japanese speech before the language check decides. The name alone cannot establish the speaker or language.
+
+These checks work across different businesses. Both readings can still make the same mistake, especially when voices overlap. Ask the speaker to confirm a critical name, quantity or deadline. A later [back-translation](#how-translation-uses-context) can also change the smaller line of text on screen.
+
+**Code guide.** Start with `_configure_hybrid` and `_HybridTurn` in [server.py](../app/server.py). Follow `_context_end`, `_hybrid_quantity_match` and `_hybrid_gap` for final checks. [NemotronASR](../app/asr_nemotron.py) manages the decoding sessions. [Language checks](../app/langlock.py) handle mixed writing systems.
 
 ## What two microphones can tell you
 
@@ -45,17 +58,36 @@ With automatic language detection, the visitor speaks first. A usable opening se
 
 ## What runs in Rust?
 
-The [Rust audio extension](../brand/audio-core/src/lib.rs) exports a Python module through PyO3. Rust handles repetitive operations on audio and queues. Python controls the models, language policy, session lifetime and final routing decisions.
+The Windows build loads [`_staff_audio.pyd`](../brand/audio-core/src/lib.rs) through PyO3. Rust handles repeated calculations on audio, queues and recognition results. Python runs the conversation, manages the models and decides which speaker and text to send to the translator.
+
+### Comparing two transcripts
+
+[`hybrid.rs`](../brand/audio-core/src/hybrid.rs) works on text, token times and confidence scores supplied by the recognizer. A token is a word or part of a word. The comparison runs locally and retains no audio or decoder state between calls.
+
+| Rust function | Question it helps answer |
+| --- | --- |
+| `hybrid_matches` | Which runs of Unicode characters occur in both readings, in the same order? |
+| `hybrid_overlap` | Do a short final fragment and a longer reading place the same ending at the same time? |
+| `hybrid_gap` | Does the stable stream contain a passage that the full reading skipped between matching words? |
+| `hybrid_protected` | Does the timing support keeping a negative that would otherwise disappear? |
+| `hybrid_witness` | Does a second read of the disputed interval support the same word at the chunk boundary? |
+
+The server checks the proposed change against speaker, language and meaning constraints. If the native module is unavailable, basic text alignment falls back to Python. Repairs that require native timing evidence are skipped. The ordinary recognizer can still complete the turn.
+
+### From microphones to translation
 
 | Rust source | Responsibility |
 | --- | --- |
 | [capture.rs](../brand/audio-core/src/capture.rs), [queue.rs](../brand/audio-core/src/queue.rs) | Capture buffers, per-input clock tracking and the queue of incoming audio frames |
 | [sync.rs](../brand/audio-core/src/sync.rs) | Sample ring, lag estimation, correlation and interpolation for aligned comparisons |
 | [meter.rs](../brand/audio-core/src/meter.rs), [physical.rs](../brand/audio-core/src/physical.rs) | Signal levels, drift statistics, direction and confidence for microphone pairs |
+| [gate.rs](../brand/audio-core/src/gate.rs) | Optional noise reduction using a short history of the signal spectrum |
 | [turn.rs](../brand/audio-core/src/turn.rs), [scan.rs](../brand/audio-core/src/scan.rs) | Buffered speech for a turn and scanning the other input for missed speech |
 | [jobs.rs](../brand/audio-core/src/jobs.rs) | Translation job queue |
 
-[The Python adapter](../app/audio_core.py) checks the module ABI and keeps a reference path for systems where the native extension is unavailable. The separate [Rust download helper](../brand/prism-helper/src) uses Prism during setup. It does not process conversations.
+[The Python adapter](../app/audio_core.py) checks the extension's binary interface before use. The separate [Rust download helper](../brand/prism-helper/src) uses Prism to download components and models. It does not process conversations.
+
+To reproduce the checks without recording a conversation, follow the [Windows build instructions](../BUILDING.md). The tests cover [token alignment and missing words](../scripts/tests/test_hybrid_native.py), [numbers, pauses and repeated phrases](../scripts/tests/test_hybrid_prefix.py) and [names in mixed scripts](../scripts/tests/test_inline_id.py).
 
 ## Which models are used?
 
@@ -83,7 +115,7 @@ When the GPU translation option for joining phrases is enabled, a short pause fo
 
 **Start with the PC you have.** Standard mode works without a dedicated graphics card. For a new customer service station, a good starting point is a six-core PC, 16 GB of system RAM, an SSD and two ordinary USB microphones. Add an 8 GB graphics card if you want automatic language detection and speaker filtering.
 
-These are practical targets for the v0.1.0 preview. Performance depends on the driver, background apps, speech and microphone placement.
+These are practical targets for the v0.1.1 preview. Performance depends on the driver, background apps, speech and microphone placement.
 
 | Component | Recommended setup |
 | --- | --- |
@@ -116,7 +148,7 @@ For a used or refurbished PC, check the **exact desktop model and dedicated vide
 
 ### How to check your own PC
 
-These examples use [the v0.1.0 planner](../app/hw.py) and vendor specifications. We tested 12 simulated card configurations at seven memory budgets each. The device choices assume working drivers, supported backends and about 90% of VRAM available. Actual speeds and compatibility on individual cards still need a local test.
+These examples use [the hardware planner](../app/hw.py) and vendor specifications. We tested 12 simulated card configurations at seven memory budgets each. The device choices assume working drivers, supported backends and about 90% of VRAM available. Actual speeds and compatibility on individual cards still need a local test.
 
 1. **Start with defaults.** Use Standard on integrated graphics. For Performance on a smaller dedicated card, begin with Index 2B. Check which devices the app actually selected after loading.
 2. **Try a full conversation.** Keep your normal work apps open. Take turns for a few minutes, including a long answer. Compare the memory estimate with dedicated GPU memory in Windows Task Manager. Recognition buffers can grow after the first words.

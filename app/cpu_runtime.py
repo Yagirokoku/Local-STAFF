@@ -5,7 +5,7 @@ import ctypes as c
 import os
 import struct
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import partial
 
 @dataclass(frozen=True)
@@ -15,6 +15,9 @@ class Topology:
     logical: int
     # Candidate CPU Set IDs on the second tier, never a mask of logical indices.
     efficient_ids: tuple[int, ...] = ()
+    # Only for a restricted mask in processor group zero. PDH indexes
+    # logical processors, independent of CPU Set IDs and SMT siblings.
+    indices: tuple[int, ...] = field(default=(), compare=False, repr=False)
 
     @property
     def physical(self):
@@ -56,7 +59,8 @@ def _layout(raw, groups, mask, selected=()) -> Topology | None:
     if len(ranks) > 1 and len(groups) == 1 and not selected:
         efficient = tuple(uid for key, ids in siblings.items()
                           if cores[key] == ranks[1] for uid in ids)
-    return Topology(classes, len(seen), efficient)
+    indices = tuple(sorted(i for g, i in seen)) if groups == {0} else ()
+    return Topology(classes, len(seen), efficient, indices)
 
 _U = c.c_uint32
 _MAX_IDS = 65536
@@ -135,6 +139,8 @@ def tune(topology: Topology, base: dict) -> dict:
     result = dict(base, asr_threads=asr, mt_threads=mt,
                   rule="cpu-sets " + "+".join(map(str, topology.classes))
                        + f"/{topology.logical} ({base['rule']})")
+    if topology.indices and topology.logical < (os.cpu_count() or 0) <= 64:
+        result["cpu_subset"] = topology.indices
     if efficient >= max(3, mt) and topology.efficient_ids:
         result["mt_overlap_sets"] = topology.efficient_ids
     elif not efficient and asr < min(cores, 18):
@@ -150,14 +156,22 @@ def configure_pools(plan, recognizer, translator, busy, queue):
     ids = plan.get("mt_overlap_sets")
     if ids:
         recognizer._cpu_overlap = partial(during_decode, translator, ids)
+    if plan.get("cpu_subset") and getattr(recognizer, "_cpu_counter", None) is None:
+        # Only masked processes need per-CPU counters. Open once at model
+        # load, never from an audio callback or at each conversation.
+        from .vram_watch import Counters
+        try:
+            recognizer._cpu_counter = Counters(paths=(r"\Processor(*)\% Processor Time",))
+        except (OSError, AttributeError, ValueError, c.ArgumentError):
+            pass
     idle = plan.get("asr_idle_threads", 0)
-    if idle:
+    if plan.get("asr_threads"):
         # All live requests count, including reverse translation and retries.
         pending = translator._cpu_requests = set()
         base = plan["asr_threads"]
 
         def threads():
-            return base if (pending or busy.is_set() or not queue.empty()) else idle
+            return base if (not idle or pending or busy.is_set() or not queue.empty()) else idle
 
         recognizer._cpu_threads = threads
 

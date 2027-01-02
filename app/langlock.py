@@ -63,10 +63,13 @@ _INLINE_ID = re.compile(
     r"|[A-Z][a-z]{1,3}[-‑‐][A-Z][a-z]{1,3}"
     r"|[A-Z]?[a-z]{1,10}(?:[A-Z][a-z]{0,9}){1,3}(?: [A-Z][a-z]{1,3})?)(?![A-Za-z])")
 
-def inline_identifier(text: str, code: str) -> bool:
+_NAME_FRAGMENT = re.compile(r"[A-Z][A-Za-z0-9]+(?:[-‑' ][A-Z][A-Za-z0-9]+){0,3}")
+
+def inline_identifier(text: str, code: str, *, partial=False) -> bool:
+    """A title-cased name may justify waiting, never accepting a transcript."""
     if code not in LOCALE or "lat" in script_of(code) or len(text) > 100:
         return False
-    match = _INLINE_ID.search(text)
+    match = _NAME_FRAGMENT.search(text) if partial else _INLINE_ID.search(text)
     if match is None:
         return False
     rest = text[:match.start()] + text[match.end():]

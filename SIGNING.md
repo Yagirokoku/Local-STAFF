@@ -1,6 +1,6 @@
 # Code signing policy
 
-**Status.** The [v0.1.0 preview](https://github.com/Yagirokoku/Local-STAFF/releases/tag/v0.1.0)
+**Status.** The [v0.1.1 preview](https://github.com/Yagirokoku/Local-STAFF/releases/tag/v0.1.1)
 is unsigned. Keep Windows protections on. See [how to verify a download](SECURITY.md#before-opening-the-app).
 Code signing is disabled by default. Treat a file as signed only if the
 release notes identify it as signed and Windows verifies its signature.

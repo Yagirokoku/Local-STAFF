@@ -16,6 +16,7 @@ from app.audio_core import core as _audio_rs
 SR = 16000
 FRAME = 512
 SIDES = ("a", "b")
+ClockVoiceEvidence = namedtuple("ClockVoiceEvidence", "near delta generation inputs near_db")
 
 KEY, TMID, D, MEDA, MEDB, FRA, FRB, VOA, VOB, NSA, NSB, CLIPA, CLIPB, \
     FLA, FLB, LATE, DONE, RSN, ONA, ONB, OFFA, OFFB, GAPA, GAPB, LOSSA, \
@@ -2121,6 +2122,46 @@ class PairEngine:
             return []
         return good
 
+    def pause_contrast(self, t0, cut, t1):
+        """Verify a VAD pause against two separated groups of paired levels.
+
+        The boundary comes from the original microphone. Even when the
+        hardware clocks are not calibrated, the relative level change can
+        corroborate it. Never estimate arrival time, direction or identity.
+        """
+        if self.profile != "dual_omni" or not 0 < t0 < cut < t1:
+            return False
+        with self._lock:
+            if self.sync_code(t0, t1) == "capture-gap":
+                return False
+            ws = self._span(t0, t1)
+        if (not ws or any(w[k] for w in ws for k in (CLIPA, CLIPB, LOSSA, LOSSB, GAPA, GAPB))
+                or any(v["penalty_db"] for v in self._processing(ws).values())):
+            return False
+        # Ignore the window spanning the pause. Require sustained, distinct
+        # levels on both sides, not a single loud frame or gradual drift.
+        half = self.win_s / 2
+        groups = ([w for w in ws if w[TMID] <= cut-half],
+                  [w for w in ws if w[TMID] >= cut+half])
+        values = []
+        for side, group in enumerate(groups):
+            good = self._good(group)
+            if (len(good) < max(3, self.min_win, self.stab * len(group))
+                    or abs(good[0 if side else -1][TMID]-cut) > 2*self.win_s
+                    or any(not math.isfinite(w[D]) for w in good)
+                    or any(not 0 < b[TMID]-a[TMID] <= 2*self.win_s for a,b in zip(good,good[1:]))):
+                return False
+            values.append([w[D] for w in good])
+        left, right = values
+        # Compare ranges, so a constant sensitivity offset cancels out.
+        step = _middle(right) - _middle(left)
+        if abs(step) < 2 * max(self.rel_db, self.dir_db):
+            return False
+        edge = abs(right[0] - left[-1])
+        noise = max(abs(a-b) for run in values for a,b in zip(run,run[1:]))
+        return (max(min(right)-max(left), min(left)-max(right)) >= self.dir_db
+                and edge >= .5 * abs(step) and edge > noise)
+
     def level_transition(self, t0, t1):
         """Possible boundary in a mixed LID window, never a role or a voice.
 
@@ -2467,6 +2508,94 @@ class PairEngine:
                 return a, b
         return None
 
+    def _clock_windows(self, t0, t1):
+        """Only ppm jitter, never an uncalibrated, broken or misaligned pair."""
+        with self._lock:
+            if (self.profile != "dual_omni" or not t1 > t0
+                    or self.sync_code(t0, t1) != "unsync" or self._clock_ok()):
+                return None
+            states = [self._side[s] for s in SIDES]
+            if any(not st["hw_ok"] or st.get("settling") or st.get("loss")
+                   or (st["disc_t"] is not None and st["disc_t"] >= t0)
+                   for st in states):
+                return None
+            rs = self.resample_state()
+            # Budget the observed rate scatter over the *whole* utterance.
+            scatter_ms = sum(st["disp"] or 0. for st in states) * (t1 - t0) / 1000.
+            if not rs["ok"] or not rs["residual_ms"] + scatter_ms <= self.align_tol_ms:
+                return None
+            ws = self._span(t0, t1)
+            good = self._good(ws)
+            # The end of a turn can include several windows of real silence.
+            # Count one-sided activity against consistency, never missing PCM as silence.
+            active = sum(max(w[VOA], w[VOB]) >= self.min_fr for w in ws)
+            # A window closes only after its far edge plus the peer wait.
+            # Require a continuous run, allowing for quantised midpoints.
+            if (len(good) < max(self.min_win, self.stab * active)
+                    or any(not w[FRA] or not w[FRB] for w in ws)
+                    or ws[0][TMID] - t0 > self.win_s
+                    or t1 - ws[-1][TMID] > self.wait_s + 1.5 * self.win_s
+                    or any(y[TMID] - x[TMID] > self.win_s + 1e-6 for x, y in zip(ws, ws[1:]))
+                    or any(w[k] for w in ws for k in (CLIPA, CLIPB, LOSSA, LOSSB, GAPA, GAPB))
+                    or any(v["penalty_db"] for v in self._processing(ws).values())):
+                return None
+            return good, tuple((st["gaps"], st["restart"]) for st in states)
+
+    def clock_voice_evidence(self, t0, t1):
+        """Corroborate a voice without a timing vote or a calibration sample.
+
+        Level difference and noise-relative levels must agree. A hotter
+        input alone cannot qualify.
+        """
+        measured = self._clock_windows(t0, t1)
+        if not measured:
+            return None
+        good, generation = measured
+        stats = self._wstats(good)
+        a, b = (stats[s]["snr"] for s in SIDES)
+        if (a is None or b is None or not min(a, b) >= self.snr_db
+                or not abs(a - b) >= 2 * self.rel_db):
+            return None
+        side, sign = ("a", 1) if a > b else ("b", -1)
+        margin = max(self.dir_db, 2 * self.rel_db)
+        levels = [sign * w[D] for w in good]
+        if (min(levels) <= -self.rel_db
+                or sum(d >= margin for d in levels) < self.stab * len(good)):
+            return None
+        delta = float(_middle(levels))
+        with self._lock:
+            client = self._centers().get("client")
+            if (self.role_for_side(side) == "client"
+                    or (client is not None and delta - sign * client < margin)):
+                return None
+        # The FFT in isolation must not stall the capture callback. A weaker
+        # input is usable only when it carries a clear copy of this same voice.
+        iso = self.isolation(t0, t1)
+        if iso["code"] not in ("penetration", "single-voice") or iso["best"] != side:
+            return None
+        peer = "b" if side == "a" else "a"
+        copy = (iso["code"] == "penetration" and min(a, b) >= 2 * self.snr_db
+                and iso["penetration"][peer]["code"] == "penetration")
+        return ClockVoiceEvidence(side, delta, generation, SIDES if copy else (side,),
+                                  stats[side]["level"])
+
+    def clock_background(self, t0, t1, ref):
+        """Veto evidence only. Near input got quieter AND lost its advantage."""
+        measured = self._clock_windows(t0, t1)
+        if not measured or measured[1] != ref.generation:
+            return False
+        good = measured[0]
+        level, sign = (MEDA, 1) if ref.near == "a" else (MEDB, -1)
+        drop = 3 * self.rel_db
+        # Compare the same utterance statistic on both sides of the lock.
+        # A single loud syllable is fine, a return to the near position is not.
+        levels = [w[level] for w in good]
+        if None in levels or ref.near_db - _middle(levels) < drop:
+            return False
+        margin = ref.delta - drop
+        return (margin >= self.rel_db and all(sign * w[D] < margin for w in good)
+                and sum(abs(w[D]) <= self.rel_db for w in good) >= self.stab * len(good))
+
     def comparable_levels(self, t0, t1):
         """Two independent, uncalibrated levels. Compare only within each input."""
         good = self._clean_pair_windows(t0, t1, 2)
@@ -2479,7 +2608,7 @@ class PairEngine:
         displacement, arrival = self.client_motion(t0, t1)
         return arrival == "rise" if require_rise else displacement
 
-    def stronger_client_position(self, t0, t1):
+    def stronger_client_position(self, t0, t1, *, allow_quiet_dip=False):
         """Does the same already localized client side dominate even more?
 
         A gain mismatch alone is insufficient. The near input must rise,
@@ -2499,12 +2628,25 @@ class PairEngine:
             return False
         sign = 1 if ref > 0 else -1
         d = [w[D]*sign for w in good]
-        if min(d) < abs(ref)-self.dir_db or _middle(d) < max(self.iso_good_db, abs(ref)+2*self.rel_db):
+        if _middle(d) < max(self.iso_good_db, abs(ref)+2*self.rel_db):
             return False
         near = 0 if side == "a" else 1
-        changes = [_middle([w[MEDA+i] for w in good]) - _middle([r[i+1] for r in refs])
-                   for i in (near, 1-near)]
-        return changes[0] >= 2*self.rel_db and changes[1] <= -self.dir_db
+        far = 1 - near
+        baseline = [_middle([r[i+1] for r in refs]) for i in (0, 1)]
+        if _middle([w[MEDA+far] for w in good]) - baseline[far] > -self.dir_db:
+            return False
+        weak = [i for i, x in enumerate(d) if x < abs(ref) - self.dir_db]
+        if weak:
+            # Only for a calibrated client veto. One quiet *interior* window
+            # must not hide a rise if both inputs dipped together. Preserve
+            # every window for contrast, direction and the far-input check.
+            if (not allow_quiet_dip or len(weak) != 1 or weak[0] in (0, len(good)-1)
+                    or len(good)-1 < max(self.min_win, self.stab*len(good))
+                    or d[weak[0]] < self.dir_db
+                    or any(good[weak[0]][MEDA+i] > baseline[i] - self.dir_db for i in (0, 1))):
+                return False
+            good = good[:weak[0]] + good[weak[0]+1:]
+        return _middle([w[MEDA+near] for w in good]) - baseline[near] >= 2*self.rel_db
 
     def client_motion(self, t0, t1):
         """Separate a relative move from an independently audible arrival.

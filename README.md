@@ -1,13 +1,14 @@
 # Local STAFF · Offline realtime AI voice translator
+
 - **Completely free for businesses. No ads.**
 - **Local AI.** No internet needed for translation after setup.
 - **17 spoken languages.** One shared screen. No app for the visitor.
 
 Local STAFF is a two-way translator for face-to-face conversations with international customers. The customer asks a question in their language. You read the translation and reply in yours. Both of you see the conversation on one Windows PC.
 
-**[Get Local STAFF for Windows x64](https://github.com/Yagirokoku/Local-STAFF/releases/tag/v0.1.0)** · [Setup](#set-up-local-staff) · [Languages](#supported-languages) · [PC requirements](docs/ENGINE.md#recommended-system-requirements) · [Speech engine](docs/ENGINE.md)
+**[Get Local STAFF for Windows x64](https://github.com/Yagirokoku/Local-STAFF/releases/tag/v0.1.1)** · [Setup](#set-up-local-staff) · [Languages](#supported-languages) · [PC requirements](docs/ENGINE.md#recommended-system-requirements) · [Speech engine](docs/ENGINE.md)
 
-> **Preview v0.1.0 is unsigned.** Windows may warn you. Review the [security notes](SECURITY.md) and check the SHA-256 before running it. Keep Windows protection on.
+> **Preview v0.1.1 is unsigned.** Windows may warn you. Review the [security notes](SECURITY.md) and check the SHA-256 before running it. Keep Windows protection on.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/front-desk-92334e2aadb8.svg?still=1#still">
@@ -49,7 +50,7 @@ The customer just speaks. They don't need an app, an account or a QR code.
 
 ## Set up Local STAFF
 
-1. **Download** the Windows x64 ZIP from the [v0.1.0 release](https://github.com/Yagirokoku/Local-STAFF/releases/tag/v0.1.0). Choose the Windows package under **Assets**. GitHub's “Source code” archives are for developers.
+1. **Download** the Windows x64 ZIP from the [v0.1.1 release](https://github.com/Yagirokoku/Local-STAFF/releases/tag/v0.1.1). Choose the Windows package under **Assets**. GitHub's “Source code” archives are for developers.
 2. **Check and extract** the whole ZIP into a private, writable folder on your PC. Read the [verification instructions](SECURITY.md) before opening **Local STAFF.exe** as a normal user.
 3. **Install once while online.** The launcher prepares Python and other components. Review the model sources, licenses and download size, then choose **Download**. Allow several GB for setup. New models also need a connection to download.
 4. **Choose your microphones and languages.** Put one microphone near each person. If you use one shared microphone in Performance mode, place it between you.
@@ -60,6 +61,12 @@ The customer just speaks. They don't need an app, an account or a QR code.
 | A Windows PC with a supported dedicated graphics card | **Performance** | One or two microphones. Can detect the visitor's language and learn a speaker's voice to help filter nearby conversations. |
 
 Two ordinary desktop microphones are a good starting point. Choose the cardioid setting only for a pair of directional microphones. For Performance mode, start with 6–8 GB of dedicated video memory. Larger models and other apps can require more. See [budget graphics cards](docs/ENGINE.md#budget-graphics-cards) for NVIDIA and AMD options.
+
+### Why do the words change while someone speaks?
+
+Someone asks for “a table for seven” and then adds “at eight.” The first words can appear while the customer is talking. In Performance mode, **Refine text as people speak** lets the app check the draft against the same audio in memory. The final line can change when the app hears the rest.
+
+Use two ordinary microphones and GPU speech recognition for this option. Always confirm important names, prices and times. [See how hybrid speech recognition works](docs/ENGINE.md#why-hybrid-speech-recognition).
 
 ## Supported languages
 
@@ -77,11 +84,11 @@ The interface is available in 22 languages. You can keep the menus in one langua
 
 ## Code signing policy
 
-The Windows preview (v0.1.0) is unsigned. See [who reviews builds and what a signature covers](SIGNING.md), the [privacy policy](SECURITY.md#privacy-policy) and [how to uninstall](SECURITY.md#uninstall).
+The Windows preview (v0.1.1) is unsigned. See [who reviews builds and what a signature covers](SIGNING.md), the [privacy policy](SECURITY.md#privacy-policy) and [how to uninstall](SECURITY.md#uninstall).
 
 ## For developers
 
-[Inside the speech engine](docs/ENGINE.md) · [Models and licenses](docs/licenses/README.md) · [Build from source](BUILDING.md) · [Security](SECURITY.md)
+[Hybrid ASR](docs/ENGINE.md#why-hybrid-speech-recognition) · [Rust audio processing and transcript alignment](docs/ENGINE.md#what-runs-in-rust) · [Models and licenses](docs/licenses/README.md) · [Build from source](BUILDING.md) · [Security](SECURITY.md)
 
 ## Development credits
 

@@ -3309,7 +3309,7 @@ function send(o){ if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 
 
 
-const PAGE_VER = "0.1.0";
+const PAGE_VER = "0.1.1";
 $("verTag").textContent = PAGE_VER;
 function newerBuild(next, current){
   // Only compare three numeric release components. A legacy date is not a version.
@@ -4947,6 +4947,7 @@ function applyNetChanges(btn){
   }
   if (fileBusy() || loadBusy() || !syncMicPairs() || modelProblem()) return;
   const want = state.netMode || $("execMode").value || state.execMode;
+  if (state.startPending) return;
 
   if (want === "cpu" && state.custLang && !state.custManual){
     send({cmd:"cust_lang", lang:""});
@@ -4964,7 +4965,7 @@ function applyNetChanges(btn){
 }
 const NET_CHECKS = ["chkClientVoice","asrStreaming","mergeTurns"];
 function restoreChecks(before){
-  if (before) NET_CHECKS.forEach(id => $(id).checked = before[id]);
+  if (before) NET_CHECKS.forEach(id => { $(id).checked = before[id]; });
 }
 function restoreNetSnapshot(){
   const before = state.netBefore;

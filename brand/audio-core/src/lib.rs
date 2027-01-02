@@ -1,6 +1,7 @@
 use pyo3::prelude::*;
 mod capture;
 mod gate;
+mod hybrid;
 mod jobs;
 mod meter;
 mod physical;
@@ -11,6 +12,12 @@ mod turn;
 
 #[pymodule]
 fn _staff_audio(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(hybrid::hybrid_matches, m)?)?;
+    m.add_function(wrap_pyfunction!(hybrid::hybrid_gap, m)?)?;
+    m.add_function(wrap_pyfunction!(hybrid::hybrid_prefix_gap, m)?)?;
+    m.add_function(wrap_pyfunction!(hybrid::hybrid_protected, m)?)?;
+    m.add_function(wrap_pyfunction!(hybrid::hybrid_overlap, m)?)?;
+    m.add_function(wrap_pyfunction!(hybrid::hybrid_witness, m)?)?;
     m.add_class::<capture::CaptureBuffer>()?;
     m.add_class::<gate::Gate>()?;
     m.add_class::<capture::InputClock>()?;

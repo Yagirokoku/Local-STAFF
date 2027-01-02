@@ -49,11 +49,13 @@ class InvalidTerm(ValueError):
         self.line = line
         super().__init__("Invalid English dictionary")
 
+def _reading_key(token):
+    key = token.lower()
+    return "wifi" if key == "wi-fi" else key
+
 def _piece(token, code, compound):
     """Return an exact-match pattern and a preferred acoustic hint."""
-    key = token.lower()
-    if key == "wi-fi":
-        key = "wifi"
+    key = _reading_key(token)
     latin = re.escape(token).replace(r"\-", _HYPHEN)
     if key == "wifi":
         latin = "wi" + _SEP + "fi"
@@ -79,6 +81,18 @@ def _piece(token, code, compound):
         # Boosting their phonetic sequence created a false USB-C on unrelated speech.
         return "(?:" + latin + "|" + spoken + ")", token
     return latin, token
+
+def same_reading(token, spoken, lang):
+    """Check an identifier already present in one read. Never generate a new name."""
+    if lang not in _LETTERS or not token.isascii() or not spoken:
+        return False
+    key = _reading_key(token)
+    if key in _READINGS and key not in _MODIFIERS:
+        return spoken.casefold() in _READINGS[key][lang == "ja"].split("|")
+    if re.fullmatch(r"[A-Z]{2,5}(?:-[A-Z])?", token):
+        return re.sub(_SEP, "", spoken.casefold()) == "".join(
+            _LETTERS[lang][ord(c)-65] for c in token if c != "-")
+    return False
 
 class Dictionary:
     def __init__(self, words):
