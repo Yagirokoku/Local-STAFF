@@ -121,7 +121,6 @@ The [model catalog](licenses/README.md) identifies the original developers, conv
 | Find speech | Silero VAD, ONNX | Detect speech activity |
 | Transcribe and detect language on CPU | TinyASR and TinyLID | Standard mode default, 73 languages, live corrections and first-turn detection |
 | Transcribe | NVIDIA Nemotron 3.5 ASR 0.6B, GGUF Q8_0 | 17 languages, optional GPU hybrid recognition in Performance mode or manual language selection in Standard mode |
-| Detect language | SpeechBrain VoxLingua107 ECAPA, GGUF | Help identify a visitor's language in Performance mode |
 | Track speaker changes | NVIDIA Nemotron 3 Diarization, ONNX | Estimate when speakers change or overlap |
 | Match a voice | NVIDIA TitaNet-Large, ONNX | Compare a segment with a session voice profile |
 | Translate | Index-Translate 2B, GGUF Q4_K_M | Standard mode and smaller GPU configurations |

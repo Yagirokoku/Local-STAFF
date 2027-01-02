@@ -6,9 +6,9 @@
 
 Local STAFF is a two-way translator for face-to-face conversations with international customers. The customer asks a question in their language. You read the translation and reply in yours. Both of you see the conversation on one Windows PC.
 
-**[Get Local STAFF for Windows x64](https://github.com/Yagirokoku/Local-STAFF/releases/tag/v0.1.5)** · [Setup](#set-up-local-staff) · [Languages](#supported-languages) · [PC requirements](docs/ENGINE.md#recommended-system-requirements) · [Speech engine](docs/ENGINE.md)
+[Release history](https://github.com/Yagirokoku/Local-STAFF/releases) · [Setup](#set-up-local-staff) · [Languages](#supported-languages) · [PC requirements](docs/ENGINE.md#recommended-system-requirements) · [Speech engine](docs/ENGINE.md)
 
-> **Preview v0.1.5 is unsigned.** Windows may warn you. Review the [security notes](SECURITY.md) and check the SHA-256 before running it. Keep Windows protection on.
+> **Windows downloads are temporarily paused** while we update the installer. Please wait for the next preview before installing.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/front-desk-92334e2aadb8.svg?still=1#still">
@@ -50,7 +50,7 @@ The customer just speaks. They don't need an app, an account or a QR code.
 
 ## Set up Local STAFF
 
-1. **Download** the Windows x64 ZIP from the [v0.1.5 release](https://github.com/Yagirokoku/Local-STAFF/releases/tag/v0.1.5). Choose the Windows package under **Assets**. GitHub's “Source code” archives are for developers.
+1. Wait for the next Windows x64 ZIP on the [releases page](https://github.com/Yagirokoku/Local-STAFF/releases). GitHub’s source archives are for developers.
 2. **Check and extract** the whole ZIP into a private, writable folder on your PC. Read the [verification instructions](SECURITY.md) before opening **Local STAFF.exe** as a normal user.
 3. **Install once while online.** The launcher prepares Python and other components. Review the model sources, licenses and download size, then choose **Download**. Allow several GB for setup. The installer includes TinyASR and its language detector. Standard mode also needs the Index 2B translator.
 4. **Choose your microphones and languages.** Put one microphone near each person. If you use one shared microphone in Performance mode, place it between you.
