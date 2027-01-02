@@ -1,5 +1,4 @@
-# Local STAFF · Offline AI voice translator for Windows
-
+# Local STAFF · Offline realtime AI voice translator
 - **Completely free for businesses. No ads.**
 - **Local AI.** No internet needed for translation after setup.
 - **17 spoken languages.** One shared screen. No app for the visitor.
