@@ -87,5 +87,7 @@ def check(root):
 
 if __name__ == "__main__":
     with TemporaryDirectory() as work:
-        check(Path(work))
+        # Match bootstrap.ROOT and server.ROOT even when Windows supplies
+        # an 8.3 TEMP path. Containment checks compare resolved paths.
+        check(Path(work).resolve(strict=True))
     print("TinyASR mirror pins, rejection, cancellation and atomic installation OK")
